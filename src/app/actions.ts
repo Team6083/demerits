@@ -1,0 +1,137 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
+
+import { type ActionResult, fail } from "@/lib/action-result";
+import { getTimeZone } from "@/lib/config";
+import * as records from "@/lib/data/records";
+import { logger } from "@/lib/logger";
+import { requireAdminActor } from "@/lib/session";
+import { parseChoiceInput, parseMemberInput, parsePenaltyInput, parseViolationInput } from "@/lib/validation";
+
+type Input = Record<string, unknown>;
+
+/** Checks the caller is an admin, runs the change, refreshes every page, and never leaks internal errors. */
+async function adminAction<T>(name: string, run: (actor: string) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+  try {
+    const actor = await requireAdminActor();
+    if ("ok" in actor) return actor;
+    const result = await run(actor.actor);
+    if (result.ok) revalidatePath("/", "layout");
+    else logger.info({ action: name, code: result.code }, "action refused");
+    return result;
+  } catch (error) {
+    unstable_rethrow(error);
+    const code = (error as { code?: unknown })?.code;
+    logger.error({ action: name, err: error instanceof Error ? error.name : "unknown", code: typeof code === "string" ? code : undefined }, "action failed");
+    return fail("internal_error");
+  }
+}
+
+function isVersion(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) > 0;
+}
+
+function isId(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{24}$/.test(value);
+}
+
+function badVersion() {
+  return fail("invalid_request", { fields: [{ field: "version", code: "invalid" }] });
+}
+
+// ---- Members ----
+
+export async function createMemberAction(input: Input) {
+  return adminAction("createMember", async (actor) => {
+    const parsed = parseMemberInput(input);
+    if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
+    return records.createMember(parsed.value, actor);
+  });
+}
+
+export async function updateMemberAction(id: string, version: number, input: Input) {
+  return adminAction("updateMember", async (actor) => {
+    if (!isId(id)) return fail("not_found");
+    if (!isVersion(version)) return badVersion();
+    const parsed = parseMemberInput(input);
+    if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
+    return records.updateMember(id, version, parsed.value, actor);
+  });
+}
+
+export async function deleteMemberAction(id: string, version: number) {
+  return adminAction("deleteMember", async (actor) => (!isId(id) ? fail("not_found") : isVersion(version) ? records.deleteMember(id, version, actor) : badVersion()));
+}
+
+// ---- Violations ----
+
+export async function createViolationAction(input: Input) {
+  return adminAction("createViolation", async (actor) => {
+    const parsed = parseViolationInput(input, getTimeZone());
+    if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
+    return records.createViolation(parsed.value, actor);
+  });
+}
+
+export async function updateViolationAction(id: string, version: number, input: Input) {
+  return adminAction("updateViolation", async (actor) => {
+    if (!isId(id)) return fail("not_found");
+    if (!isVersion(version)) return badVersion();
+    const parsed = parseViolationInput(input, getTimeZone());
+    if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
+    return records.updateViolation(id, version, parsed.value, actor);
+  });
+}
+
+export async function deleteViolationAction(id: string, version: number) {
+  return adminAction("deleteViolation", async (actor) => (!isId(id) ? fail("not_found") : isVersion(version) ? records.deleteViolation(id, version, actor) : badVersion()));
+}
+
+// ---- Penalties ----
+
+export async function createPenaltyAction(input: Input) {
+  return adminAction("createPenalty", async (actor) => {
+    const parsed = parsePenaltyInput(input, getTimeZone());
+    if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
+    return records.createPenalty(parsed.value, actor);
+  });
+}
+
+export async function updatePenaltyAction(id: string, version: number, input: Input) {
+  return adminAction("updatePenalty", async (actor) => {
+    if (!isId(id)) return fail("not_found");
+    if (!isVersion(version)) return badVersion();
+    const parsed = parsePenaltyInput(input, getTimeZone());
+    if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
+    return records.updatePenalty(id, version, parsed.value, actor);
+  });
+}
+
+export async function setPenaltyCompletedAction(id: string, version: number, completed: boolean) {
+  return adminAction("setPenaltyCompleted", async (actor) => {
+    if (!isId(id)) return fail("not_found");
+    if (!isVersion(version)) return badVersion();
+    if (typeof completed !== "boolean") return fail("invalid_request", { fields: [{ field: "completed", code: "invalid" }] });
+    return records.setPenaltyCompleted(id, version, completed, actor);
+  });
+}
+
+export async function deletePenaltyAction(id: string, version: number) {
+  return adminAction("deletePenalty", async (actor) => (!isId(id) ? fail("not_found") : isVersion(version) ? records.deletePenalty(id, version, actor) : badVersion()));
+}
+
+// ---- Choices ----
+
+export async function createChoiceAction(input: Input) {
+  return adminAction("createChoice", async (actor) => {
+    const parsed = parseChoiceInput(input);
+    if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
+    return records.createChoice(parsed.value.kind, parsed.value.label, actor);
+  });
+}
+
+export async function deleteChoiceAction(id: string) {
+  return adminAction("deleteChoice", async (actor) => (isId(id) ? records.deleteChoice(id, actor) : fail("not_found")));
+}

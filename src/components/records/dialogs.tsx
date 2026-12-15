@@ -1,0 +1,161 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+
+import { SimpleGrid } from "@chakra-ui/react";
+
+import {
+  createMemberAction, createPenaltyAction, createViolationAction, updateMemberAction, updatePenaltyAction, updateViolationAction,
+} from "@/app/actions";
+import { CheckboxField, formText, NoteField, SelectField, TextField } from "@/components/common/fields";
+import FormDialog from "@/components/common/FormDialog";
+import type { ChoiceDTO, MemberDTO, PenaltyDTO, ViolationDTO } from "@/lib/data/dto";
+import { toLocalDate, toLocalDateTime } from "@/lib/zoned-time";
+
+type Open = { open: boolean; onOpenChange: (open: boolean) => void };
+
+/** Active members, plus the one already on the record even if they have since left. */
+function memberOptions(members: MemberDTO[], keepId?: string | null) {
+  return members
+    .filter((m) => m.active || m.id === keepId)
+    .map((m) => ({ value: m.id, label: m.group ? `${m.name}（${m.group}）` : m.name }));
+}
+
+/** Picker values, plus the one already on the record even if it was since removed from the list. */
+function choiceOptions(choices: ChoiceDTO[], keep?: string) {
+  const labels = choices.map((c) => c.label);
+  if (keep && !labels.includes(keep)) labels.unshift(keep);
+  return labels.map((label) => ({ value: label, label }));
+}
+
+export function ViolationDialog(props: Open & {
+  violation?: ViolationDTO;
+  members: MemberDTO[];
+  reasons: ChoiceDTO[];
+  timeZone: string;
+  defaultMemberId?: string;
+}) {
+  const { violation, members, reasons, timeZone, defaultMemberId, ...open } = props;
+  const t = useTranslations("Violations");
+  const tc = useTranslations("Common");
+
+  const submit = (form: FormData) => {
+    const input = {
+      occurredAt: formText(form, "occurredAt"),
+      memberId: formText(form, "memberId"),
+      reason: formText(form, "reason"),
+      points: formText(form, "points"),
+      note: formText(form, "note"),
+    };
+    return violation ? updateViolationAction(violation.id, violation.version, input) : createViolationAction(input);
+  };
+
+  return (
+    <FormDialog
+      {...open}
+      title={violation ? t("editTitle", { number: violation.number }) : t("addTitle")}
+      submitLabel={violation ? tc("save") : tc("add")}
+      onSubmit={submit}
+      renderBody={(fieldError) => <>
+        <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4}>
+          <TextField name="occurredAt" type="datetime-local" required label={t("fields.occurredAt")} error={fieldError("occurredAt")}
+            defaultValue={toLocalDateTime(violation ? new Date(violation.occurredAt) : new Date(), timeZone)} />
+          <TextField name="points" type="number" inputMode="numeric" required label={t("fields.points")} error={fieldError("points")}
+            defaultValue={String(violation?.points ?? 1)} />
+        </SimpleGrid>
+        <SelectField name="memberId" required label={t("fields.member")} error={fieldError("memberId")} placeholder={tc("choose")}
+          options={memberOptions(members, violation?.memberId)} defaultValue={violation?.memberId ?? defaultMemberId} />
+        <SelectField name="reason" required label={t("fields.reason")} error={fieldError("reason")} placeholder={tc("choose")}
+          options={choiceOptions(reasons, violation?.reason)} defaultValue={violation?.reason} />
+        <NoteField name="note" label={tc("note")} error={fieldError("note")} defaultValue={violation?.note} />
+      </>}
+    />
+  );
+}
+
+export function PenaltyDialog(props: Open & {
+  penalty?: PenaltyDTO;
+  members: MemberDTO[];
+  tasks: ChoiceDTO[];
+  timeZone: string;
+  defaultMemberId?: string;
+}) {
+  const { penalty, members, tasks, timeZone, defaultMemberId, ...open } = props;
+  const t = useTranslations("Penalties");
+  const tc = useTranslations("Common");
+
+  const submit = (form: FormData) => {
+    const input = {
+      scheduledOn: formText(form, "scheduledOn"),
+      memberId: formText(form, "memberId"),
+      supervisorId: formText(form, "supervisorId"),
+      task: formText(form, "task"),
+      points: formText(form, "points"),
+      completed: form.get("completed") === "true",
+      note: formText(form, "note"),
+    };
+    return penalty ? updatePenaltyAction(penalty.id, penalty.version, input) : createPenaltyAction(input);
+  };
+
+  return (
+    <FormDialog
+      {...open}
+      title={penalty ? t("editTitle", { number: penalty.number }) : t("addTitle")}
+      submitLabel={penalty ? tc("save") : tc("add")}
+      onSubmit={submit}
+      renderBody={(fieldError) => <>
+        <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4}>
+          <TextField name="scheduledOn" type="date" required label={t("fields.scheduledOn")} error={fieldError("scheduledOn")}
+            defaultValue={toLocalDate(penalty ? new Date(penalty.scheduledOn) : new Date(), timeZone)} />
+          <TextField name="points" type="number" inputMode="numeric" required label={t("fields.points")} error={fieldError("points")}
+            defaultValue={String(penalty?.points ?? 1)} helper={t("pointsHelp")} />
+        </SimpleGrid>
+        <SelectField name="memberId" required label={t("fields.member")} error={fieldError("memberId")} placeholder={tc("choose")}
+          options={memberOptions(members, penalty?.memberId)} defaultValue={penalty?.memberId ?? defaultMemberId} />
+        <SelectField name="task" required label={t("fields.task")} error={fieldError("task")} placeholder={tc("choose")}
+          options={choiceOptions(tasks, penalty?.task)} defaultValue={penalty?.task} />
+        <SelectField name="supervisorId" label={t("fields.supervisor")} error={fieldError("supervisorId")} placeholder={tc("none")}
+          options={memberOptions(members, penalty?.supervisorId)} defaultValue={penalty?.supervisorId} />
+        <NoteField name="note" label={tc("note")} error={fieldError("note")} defaultValue={penalty?.note} />
+        <CheckboxField name="completed" label={t("fields.completed")} defaultChecked={penalty?.completed} />
+      </>}
+    />
+  );
+}
+
+export function MemberDialog(props: Open & { member?: MemberDTO }) {
+  const { member, ...open } = props;
+  const t = useTranslations("Members");
+  const tc = useTranslations("Common");
+
+  const submit = (form: FormData) => {
+    const input = {
+      name: formText(form, "name"),
+      position: formText(form, "position"),
+      group: formText(form, "group"),
+      note: formText(form, "note"),
+      active: form.get("active") === "true",
+    };
+    return member ? updateMemberAction(member.id, member.version, input) : createMemberAction(input);
+  };
+
+  return (
+    <FormDialog
+      {...open}
+      title={member ? t("editTitle", { name: member.name }) : t("addTitle")}
+      submitLabel={member ? tc("save") : tc("add")}
+      onSubmit={submit}
+      renderBody={(fieldError) => <>
+        <TextField name="name" required label={t("fields.name")} error={fieldError("name")} defaultValue={member?.name} maxLength={50} />
+        <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4}>
+          <TextField name="group" label={t("fields.group")} error={fieldError("group")} defaultValue={member?.group} maxLength={50}
+            helper={t("groupHelp")} />
+          <TextField name="position" label={t("fields.position")} error={fieldError("position")} defaultValue={member?.position} maxLength={50}
+            helper={t("positionHelp")} />
+        </SimpleGrid>
+        <NoteField name="note" label={tc("note")} error={fieldError("note")} defaultValue={member?.note} />
+        <CheckboxField name="active" label={t("fields.active")} defaultChecked={member?.active ?? true} />
+      </>}
+    />
+  );
+}

@@ -1,0 +1,65 @@
+# Keycloak setup
+
+Demerits signs people in on the server (Auth.js, authorization code flow with PKCE) and reads their roles from the
+access token. One confidential client is needed. In the steps below, replace `https://demerits.example.org` with
+the address people open.
+
+## 1. Client
+
+Create an OpenID Connect client in the realm:
+
+| Setting | Value |
+| --- | --- |
+| Client ID | `demerits-web` (goes in `AUTH_KEYCLOAK_ID`) |
+| Client authentication | On (confidential); copy the secret from the Credentials tab into `AUTH_KEYCLOAK_SECRET` |
+| Authentication flow | Standard flow only. Turn off direct access grants, implicit flow, service accounts and device grant. |
+| PKCE method (Advanced) | `S256` |
+| Root URL / Home URL | `https://demerits.example.org` |
+| Valid redirect URIs | `https://demerits.example.org/api/auth/callback/keycloak` |
+| Web origins | `+` |
+| Front channel logout | Off |
+
+`AUTH_KEYCLOAK_ISSUER` is the realm URL, `https://<keycloak>/realms/<realm>`.
+
+## 2. Mappers
+
+The app checks that every access token was issued to this client (`azp` equals `demerits-web`) and reads roles from
+`realm_access.roles` and `resource_access.<client>.roles`. The default client scopes `roles`, `profile` and `email`
+provide all of that; keep them assigned as default scopes. No custom mapper is needed.
+
+The `email` claim is recorded as the actor in the audit log (the user ID when there is none), and the name and
+email are shown in the account menu.
+
+## 3. Roles
+
+Decide which roles may read and which may change records, and set them:
+
+- `ALLOWED_ROLES`: who may read, for example a realm role every current team member has. Leave it unset only if
+  everyone in the realm may read every record.
+- `ADMIN_ROLES`: who may add, change and delete records, for example the officers' role. Admins can always read.
+
+Realm roles are written as-is (`officer`); client roles as `<client>:<role>` (`demerits-web:admin`). People without an
+allowed role can sign in but see a "no access" page with a sign-out button.
+
+## 4. Token lifetimes
+
+Roles are re-checked on every request, and the access token is refreshed shortly before it expires, so a removed
+role takes effect within one access token lifetime.
+
+| Setting | Suggested value |
+| --- | --- |
+| Access Token Lifespan | 5 minutes |
+| SSO Session Idle / Max | the realm's defaults |
+| Revoke Refresh Token (realm, Tokens tab) | On, with Refresh Token Max Reuse 0 |
+
+If refreshing is refused (the session ended in Keycloak, or the user was disabled), the person is signed out at
+their next request.
+
+## 5. Logout redirect
+
+Signing out ends both the app's session and the Keycloak session (end_session endpoint with `id_token_hint`) and
+returns to the app. Allow that return:
+
+| Setting | Value |
+| --- | --- |
+| Valid post logout redirect URIs | `https://demerits.example.org` |

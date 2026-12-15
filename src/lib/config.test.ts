@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+
+import { maskConnectionString, parseCommaList, validateConfig } from "./config";
+
+const valid = {
+  DATABASE_URL: "mongodb://user:secret@db:27017/demerits?replicaSet=rs0",
+  AUTH_KEYCLOAK_ISSUER: "https://sso.example.test/realms/team",
+  AUTH_KEYCLOAK_ID: "demerits-web",
+  AUTH_KEYCLOAK_SECRET: "client-secret",
+  AUTH_SECRET: "session-secret",
+  ADMIN_ROLES: "officer",
+  ALLOWED_ROLES: "member",
+  NODE_ENV: "production",
+};
+
+describe("validateConfig", () => {
+  it("accepts a complete configuration and masks secrets in the summary", () => {
+    const { errors, warnings, summary } = validateConfig(valid);
+    expect(errors).toEqual([]);
+    expect(warnings).toEqual([]);
+    expect(summary).not.toContain("secret@");
+    expect(summary).not.toContain("client-secret");
+    expect(summary).not.toContain("session-secret");
+    expect(summary).toContain("AUTH_KEYCLOAK_SECRET=set");
+  });
+
+  it("lists every problem at once", () => {
+    const { errors } = validateConfig({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgres://db",
+      AUTH_KEYCLOAK_ISSUER: "http://sso.example.test/realms/team",
+      LOG_LEVEL: "loud",
+      TZ: "Mars/Olympus",
+      AUTH_KEYCLOAK_ALGORITHMS: "HS256",
+      AUTH_URL: "http://demerits.example.test",
+    });
+    expect(errors).toHaveLength(9);
+    expect(errors.join("\n")).toMatch(/AUTH_KEYCLOAK_ID is required/);
+    expect(errors.join("\n")).toMatch(/AUTH_SECRET is required in production/);
+    expect(errors.join("\n")).toMatch(/HS256/);
+  });
+
+  it("warns when nobody can change records or everyone can read them", () => {
+    const { warnings } = validateConfig({ ...valid, ADMIN_ROLES: " ", ALLOWED_ROLES: "" });
+    expect(warnings).toHaveLength(2);
+  });
+
+  it("does not require AUTH_SECRET outside production", () => {
+    const { errors } = validateConfig({ ...valid, NODE_ENV: "development", AUTH_SECRET: undefined });
+    expect(errors).toEqual([]);
+  });
+});
+
+describe("helpers", () => {
+  it("splits comma lists and drops blanks", () => {
+    expect(parseCommaList(" a, b ,,c ")).toEqual(["a", "b", "c"]);
+    expect(parseCommaList(undefined)).toEqual([]);
+  });
+
+  it("masks only the password of a connection string", () => {
+    expect(maskConnectionString("mongodb://u:p@h:1/db")).toBe("mongodb://u:***@h:1/db");
+    expect(maskConnectionString("not a url")).toBe("(unparseable)");
+  });
+});

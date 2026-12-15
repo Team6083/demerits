@@ -1,0 +1,207 @@
+{
+  "App": {
+    "name": "Demerits",
+    "description": "Rule violations, points and penalties",
+    "descriptionWithOrg": "Rule violations, points and penalties for {org}",
+    "nav": {
+      "overview": "Overview",
+      "violations": "Violations",
+      "penalties": "Penalties",
+      "admin": "Admin",
+      "members": "Members",
+      "choices": "Lists"
+    }
+  },
+  "AuthError": {
+    "signOut": "Sign out",
+    "home": "Back to overview",
+    "VerificationUnavailable": {
+      "title": "Sign-in unavailable",
+      "description": "Your sign-in could not be verified right now. Try again in a moment."
+    },
+    "AccessDenied": {
+      "title": "Sign-in refused",
+      "description": "The sign-in service sent a token this app does not accept. Ask an admin to check the app's sign-in settings."
+    },
+    "Configuration": {
+      "title": "Sign-in is not set up",
+      "description": "This app's sign-in settings are incomplete. Ask an admin to check them."
+    },
+    "generic": {
+      "title": "Sign-in failed",
+      "description": "Something went wrong while signing you in. Try again."
+    }
+  },
+  "SignIn": {
+    "title": "Sign in to continue",
+    "description": "Violation and penalty records are only shown to signed-in team members.",
+    "button": "Sign in"
+  },
+  "Common": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "add": "Add",
+    "edit": "Edit",
+    "delete": "Delete",
+    "choose": "Choose…",
+    "none": "None",
+    "note": "Note",
+    "all": "All",
+    "from": "From",
+    "to": "To",
+    "noMatches": "Nothing matches the search and filters",
+    "unknownMember": "Unknown member",
+    "active": "Active",
+    "inactive": "Inactive",
+    "checkFields": "Some fields need fixing; see the messages above.",
+    "adminOnlyTitle": "Admins only",
+    "adminOnlyDescription": "Only admins can manage members and lists. Ask an admin if you need a change.",
+    "notFoundTitle": "Page not found",
+    "notFoundDescription": "This page or record does not exist, or it was deleted.",
+    "home": "Back to overview"
+  },
+  "Errors": {
+    "codes": {
+      "unauthenticated": "Your session has ended. Reload the page and sign in again.",
+      "forbidden": "Only admins can make changes.",
+      "missing_role": "You no longer have access to this app.",
+      "invalid_request": "Some of the values are not valid.",
+      "not_found": "This record no longer exists. Reload the page.",
+      "version_conflict": "Someone else changed this record in the meantime. Reload the page and try again.",
+      "internal_error": "Something went wrong. Try again in a moment."
+    },
+    "blocked_by_dependency": "This member cannot be deleted while {list} still name them. Mark them inactive instead.",
+    "blockers": {
+      "violation": "{count, plural, one {# violation} other {# violations}}",
+      "penalty": "{count, plural, one {# penalty} other {# penalties}}"
+    },
+    "listSeparator": " and ",
+    "fields": {
+      "required": "Required",
+      "invalid": "Not a valid value",
+      "too_long": "Too long",
+      "out_of_range": "Must be between 1 and 100",
+      "surrounding_whitespace": "Remove the spaces at the start or end",
+      "not_found": "No longer exists; pick another",
+      "duplicate": "Already exists",
+      "unknown_field": "Not accepted",
+      "inactive": "This member is inactive; pick another"
+    }
+  },
+  "Overview": {
+    "title": "Overview",
+    "description": "Points per member. Outstanding points still need a penalty.",
+    "searchPlaceholder": "Search names, groups, positions",
+    "emptyTitle": "No members yet",
+    "owingOnly": "Only members with outstanding points",
+    "showInactive": "Show inactive members",
+    "columns": {
+      "name": "Name",
+      "group": "Group",
+      "position": "Position",
+      "violationPoints": "Points",
+      "scheduled": "Scheduled",
+      "completed": "Completed",
+      "outstanding": "Outstanding"
+    },
+    "stats": {
+      "violationPoints": "Violation points",
+      "violationCount": "{count, plural, one {from # violation} other {from # violations}}",
+      "outstanding": "Outstanding points",
+      "owing": "{count, plural, =0 {nobody owes a penalty} one {# member owes a penalty} other {# members owe a penalty}}",
+      "scheduled": "Scheduled penalty points",
+      "completed": "Completed penalty points"
+    }
+  },
+  "Violations": {
+    "title": "Violations",
+    "description": "Each violation adds points to a member.",
+    "add": "Add violation",
+    "addTitle": "Add a violation",
+    "editTitle": "Edit violation #{number}",
+    "searchPlaceholder": "Search names, reasons, notes",
+    "emptyTitle": "No violations recorded",
+    "countLine": "{count, plural, one {# violation} other {# violations}}, {points} points",
+    "deleteTitle": "Delete this violation?",
+    "deleteMessage": "Violation #{number} ({name}, {reason}) will be deleted and its points removed. This cannot be undone.",
+    "fields": {
+      "number": "No.",
+      "occurredAt": "Date and time",
+      "member": "Member",
+      "reason": "Reason",
+      "points": "Points"
+    }
+  },
+  "Penalties": {
+    "title": "Penalties",
+    "description": "Penalties clear points. They count as scheduled until marked completed.",
+    "add": "Add penalty",
+    "addTitle": "Schedule a penalty",
+    "editTitle": "Edit penalty #{number}",
+    "searchPlaceholder": "Search names, tasks, notes",
+    "emptyTitle": "No penalties scheduled",
+    "countLine": "{count, plural, one {# penalty} other {# penalties}}: {scheduled} points scheduled, {completed} points completed",
+    "deleteTitle": "Delete this penalty?",
+    "deleteMessage": "Penalty #{number} ({name}, {task}) will be deleted. This cannot be undone.",
+    "pointsHelp": "Points this penalty clears",
+    "markCompleted": "Mark completed",
+    "markScheduled": "Mark not completed",
+    "markedCompleted": "Marked completed",
+    "markedScheduled": "Marked not completed",
+    "status": {
+      "scheduled": "Scheduled",
+      "completed": "Completed"
+    },
+    "fields": {
+      "number": "No.",
+      "scheduledOn": "Date",
+      "member": "Member",
+      "supervisor": "Supervisor",
+      "task": "Task",
+      "points": "Points",
+      "status": "Status",
+      "completed": "Completed"
+    }
+  },
+  "Member": {
+    "violationPoints": "Violation points",
+    "scheduled": "Scheduled penalty points",
+    "completed": "Completed penalty points",
+    "outstanding": "Outstanding points",
+    "violations": "Violations",
+    "penalties": "Penalties",
+    "supervised": "Penalties they supervise"
+  },
+  "Members": {
+    "title": "Members",
+    "description": "Everyone who can receive points. Mark people who leave inactive: their records stay.",
+    "add": "Add member",
+    "addTitle": "Add a member",
+    "editTitle": "Edit {name}",
+    "searchPlaceholder": "Search names, groups, positions",
+    "emptyTitle": "No members yet",
+    "deleteTitle": "Delete this member?",
+    "deleteMessage": "{name} will be deleted. Only members without any records can be deleted.",
+    "groupHelp": "E.g. Programming",
+    "positionHelp": "E.g. Captain; leave empty for members",
+    "fields": {
+      "name": "Name",
+      "group": "Group",
+      "position": "Position",
+      "status": "Status",
+      "active": "Active (can receive new records)"
+    }
+  },
+  "Choices": {
+    "title": "Lists",
+    "description": "The values offered when recording violations and penalties. Removing one keeps it on records that already use it.",
+    "empty": "Nothing in this list yet.",
+    "newPlaceholder": "New value",
+    "deleteTitle": "Remove from the list?",
+    "deleteMessage": "“{label}” will no longer be offered. Records that already use it keep it.",
+    "reasonsTitle": "Violation reasons",
+    "reasonsDescription": "Offered when recording a violation",
+    "tasksTitle": "Penalty tasks",
+    "tasksDescription": "Offered when scheduling a penalty"
+  }
+}

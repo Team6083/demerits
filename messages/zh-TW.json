@@ -1,0 +1,207 @@
+{
+  "App": {
+    "name": "違規記點",
+    "description": "違規、記點與處罰紀錄",
+    "descriptionWithOrg": "{org}的違規、記點與處罰紀錄",
+    "nav": {
+      "overview": "總覽",
+      "violations": "違規紀錄",
+      "penalties": "處罰紀錄",
+      "admin": "管理",
+      "members": "隊員",
+      "choices": "選項"
+    }
+  },
+  "AuthError": {
+    "signOut": "登出",
+    "home": "回到總覽",
+    "VerificationUnavailable": {
+      "title": "暫時無法登入",
+      "description": "目前無法驗證你的登入，請稍後再試。"
+    },
+    "AccessDenied": {
+      "title": "登入被拒絕",
+      "description": "登入服務送來的憑證不符合這個系統的要求，請請管理員檢查登入設定。"
+    },
+    "Configuration": {
+      "title": "登入尚未設定",
+      "description": "這個系統的登入設定不完整，請請管理員檢查。"
+    },
+    "generic": {
+      "title": "登入失敗",
+      "description": "登入時發生問題，請再試一次。"
+    }
+  },
+  "SignIn": {
+    "title": "請先登入",
+    "description": "違規與處罰紀錄只開放給登入的隊員查看。",
+    "button": "登入"
+  },
+  "Common": {
+    "cancel": "取消",
+    "save": "儲存",
+    "add": "新增",
+    "edit": "編輯",
+    "delete": "刪除",
+    "choose": "請選擇…",
+    "none": "無",
+    "note": "備註",
+    "all": "全部",
+    "from": "從",
+    "to": "到",
+    "noMatches": "沒有符合搜尋與篩選條件的資料",
+    "unknownMember": "未知的隊員",
+    "active": "在隊",
+    "inactive": "已離隊",
+    "checkFields": "有欄位需要修正，請看上方的提示。",
+    "adminOnlyTitle": "只有管理員可以使用",
+    "adminOnlyDescription": "只有管理員可以管理隊員與選項，需要修改請找管理員。",
+    "notFoundTitle": "找不到這個頁面",
+    "notFoundDescription": "這個頁面或紀錄不存在，或已經被刪除。",
+    "home": "回到總覽"
+  },
+  "Errors": {
+    "codes": {
+      "unauthenticated": "登入已經過期，請重新整理頁面後再登入。",
+      "forbidden": "只有管理員可以修改資料。",
+      "missing_role": "你已經沒有這個系統的使用權限。",
+      "invalid_request": "有些欄位的值不正確。",
+      "not_found": "這筆紀錄已經不存在，請重新整理頁面。",
+      "version_conflict": "這筆紀錄剛剛被其他人改過，請重新整理頁面後再試一次。",
+      "internal_error": "發生錯誤，請稍後再試。"
+    },
+    "blocked_by_dependency": "還有{list}記著這位隊員，所以不能刪除，請改成「已離隊」。",
+    "blockers": {
+      "violation": "{count} 筆違規紀錄",
+      "penalty": "{count} 筆處罰紀錄"
+    },
+    "listSeparator": "和",
+    "fields": {
+      "required": "必填",
+      "invalid": "格式不正確",
+      "too_long": "太長了",
+      "out_of_range": "必須介於 1 到 100",
+      "surrounding_whitespace": "請刪掉開頭或結尾的空白",
+      "not_found": "已經不存在，請重新選擇",
+      "duplicate": "已經有了",
+      "unknown_field": "不接受這個欄位",
+      "inactive": "這位隊員已離隊，請重新選擇"
+    }
+  },
+  "Overview": {
+    "title": "總覽",
+    "description": "每位隊員的點數。未安排的點數表示還需要安排處罰。",
+    "searchPlaceholder": "搜尋姓名、組別、職務",
+    "emptyTitle": "還沒有隊員",
+    "owingOnly": "只顯示有未安排點數的隊員",
+    "showInactive": "顯示已離隊的隊員",
+    "columns": {
+      "name": "姓名",
+      "group": "組別",
+      "position": "職務",
+      "violationPoints": "違規點數",
+      "scheduled": "已安排",
+      "completed": "已完成",
+      "outstanding": "未安排"
+    },
+    "stats": {
+      "violationPoints": "違規點數",
+      "violationCount": "共 {count} 筆違規",
+      "outstanding": "未安排點數",
+      "owing": "{count, plural, =0 {沒有人需要安排處罰} other {# 位隊員需要安排處罰}}",
+      "scheduled": "已安排處罰的點數",
+      "completed": "已完成處罰的點數"
+    }
+  },
+  "Violations": {
+    "title": "違規紀錄",
+    "description": "每筆違規會讓隊員增加點數。",
+    "add": "新增違規",
+    "addTitle": "新增違規紀錄",
+    "editTitle": "編輯第 {number} 號違規",
+    "searchPlaceholder": "搜尋姓名、原因、備註",
+    "emptyTitle": "還沒有違規紀錄",
+    "countLine": "共 {count} 筆，{points} 點",
+    "deleteTitle": "要刪除這筆違規紀錄嗎？",
+    "deleteMessage": "第 {number} 號違規（{name}，{reason}）會被刪除，點數也會一併扣除，刪除後無法復原。",
+    "fields": {
+      "number": "編號",
+      "occurredAt": "日期時間",
+      "member": "隊員",
+      "reason": "原因",
+      "points": "點數"
+    }
+  },
+  "Penalties": {
+    "title": "處罰紀錄",
+    "description": "處罰用來消除點數，標記完成前都算「已安排」。",
+    "add": "新增處罰",
+    "addTitle": "安排處罰",
+    "editTitle": "編輯第 {number} 號處罰",
+    "searchPlaceholder": "搜尋姓名、處罰項目、備註",
+    "emptyTitle": "還沒有安排任何處罰",
+    "countLine": "共 {count} 筆：已安排 {scheduled} 點，已完成 {completed} 點",
+    "deleteTitle": "要刪除這筆處罰紀錄嗎？",
+    "deleteMessage": "第 {number} 號處罰（{name}，{task}）會被刪除，刪除後無法復原。",
+    "pointsHelp": "這項處罰消除的點數",
+    "markCompleted": "標記為已完成",
+    "markScheduled": "標記為未完成",
+    "markedCompleted": "已標記為完成",
+    "markedScheduled": "已標記為未完成",
+    "status": {
+      "scheduled": "已安排",
+      "completed": "已完成"
+    },
+    "fields": {
+      "number": "編號",
+      "scheduledOn": "日期",
+      "member": "受罰隊員",
+      "supervisor": "監督人員",
+      "task": "處罰項目",
+      "points": "消除點數",
+      "status": "狀態",
+      "completed": "已完成"
+    }
+  },
+  "Member": {
+    "violationPoints": "違規點數",
+    "scheduled": "已安排處罰的點數",
+    "completed": "已完成處罰的點數",
+    "outstanding": "未安排點數",
+    "violations": "違規紀錄",
+    "penalties": "處罰紀錄",
+    "supervised": "負責監督的處罰"
+  },
+  "Members": {
+    "title": "隊員",
+    "description": "所有可以被記點的人。有人離隊時請改成「已離隊」，他的紀錄會保留。",
+    "add": "新增隊員",
+    "addTitle": "新增隊員",
+    "editTitle": "編輯{name}",
+    "searchPlaceholder": "搜尋姓名、組別、職務",
+    "emptyTitle": "還沒有隊員",
+    "deleteTitle": "要刪除這位隊員嗎？",
+    "deleteMessage": "{name}會被刪除。只有完全沒有紀錄的隊員可以刪除。",
+    "groupHelp": "例如：程式組",
+    "positionHelp": "例如：隊長；一般隊員留空",
+    "fields": {
+      "name": "姓名",
+      "group": "組別",
+      "position": "職務",
+      "status": "狀態",
+      "active": "在隊（可以新增紀錄）"
+    }
+  },
+  "Choices": {
+    "title": "選項",
+    "description": "新增違規與處罰時可以選的項目。刪除選項不影響已經使用它的紀錄。",
+    "empty": "這個清單還是空的。",
+    "newPlaceholder": "新的選項",
+    "deleteTitle": "要從清單移除嗎？",
+    "deleteMessage": "之後不能再選「{label}」，已經使用它的紀錄不受影響。",
+    "reasonsTitle": "違規原因",
+    "reasonsDescription": "新增違規紀錄時可以選的原因",
+    "tasksTitle": "處罰項目",
+    "tasksDescription": "安排處罰時可以選的項目"
+  }
+}

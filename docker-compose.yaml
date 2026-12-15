@@ -1,0 +1,35 @@
+# Runs the production image against a local, single-node MongoDB replica set (Prisma needs a replica set for
+# transactions). For trying the image locally only; settings come from a git-ignored .env file, see
+# docs/configuration.md.
+#
+#   docker compose up --build
+#   docker compose run --rm -v "$PWD/file.xlsx:/data/file.xlsx:ro" app node dist/import-xlsx.cjs /data/file.xlsx --dry-run
+
+services:
+  mongo:
+    image: mongo:8
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo-data:/data/db
+    # Initiates the replica set on first start; afterwards rs.status() simply succeeds.
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'mongo:27017'}]}).ok }"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  app:
+    build:
+      context: .
+    env_file: .env
+    environment:
+      DATABASE_URL: mongodb://mongo:27017/demerits?replicaSet=rs0
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+volumes:
+  mongo-data:

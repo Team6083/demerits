@@ -1,0 +1,104 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+// A team member who can receive violation points or serve a penalty.
+model Member {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  // Bumped on every change; edits must send the version they read (optimistic concurrency).
+  version   Int      @default(1)
+
+  name     String  @unique
+  // Free-form position (e.g. captain, lead); empty for regular members.
+  position String?
+  group    String?
+  note     String?
+  // Inactive members stay in history but are hidden from pickers.
+  active   Boolean @default(true)
+
+  violations          Violation[]
+  penalties           Penalty[]   @relation("PenaltyMember")
+  supervisedPenalties Penalty[]   @relation("PenaltySupervisor")
+}
+
+// One rule violation that adds points to a member.
+model Violation {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  version   Int      @default(1)
+
+  // Human-facing sequence number, kept from the spreadsheet on import.
+  number     Int      @unique
+  occurredAt DateTime
+  member     Member   @relation(fields: [memberId], references: [id])
+  memberId   String   @db.ObjectId
+  reason     String
+  points     Int
+  note       String?
+
+  @@index([memberId])
+  @@index([occurredAt])
+}
+
+// A penalty task that clears points once completed.
+model Penalty {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  version   Int      @default(1)
+
+  number       Int      @unique
+  scheduledOn  DateTime
+  member       Member   @relation("PenaltyMember", fields: [memberId], references: [id])
+  memberId     String   @db.ObjectId
+  supervisor   Member?  @relation("PenaltySupervisor", fields: [supervisorId], references: [id])
+  supervisorId String?  @db.ObjectId
+  task         String
+  points       Int
+  completed    Boolean  @default(false)
+  note         String?
+
+  @@index([memberId])
+  @@index([scheduledOn])
+}
+
+// Values offered in the violation reason and penalty task pickers.
+model Choice {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  // violation_reason | penalty_task
+  kind      String
+  label     String
+  sortOrder Int
+
+  @@unique([kind, label])
+}
+
+// Next sequence number per object type ("violation", "penalty").
+model Counter {
+  id    String @id @map("_id")
+  value Int
+}
+
+// Who changed what, with the standard audit fields.
+model AuditEntry {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  at         DateTime @default(now())
+  actor      String
+  action     String
+  objectType String
+  objectId   String
+  // [{ field, from, to }]
+  changes    Json
+
+  @@index([objectType, objectId])
+  @@index([at])
+}

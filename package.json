@@ -1,0 +1,57 @@
+{
+  "name": "demerits",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "engines": {
+    "node": "^26"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "import:xlsx": "tsx scripts/import-xlsx.ts",
+    "build:jobs": "esbuild scripts/import-xlsx.ts scripts/setup-db.ts --bundle --platform=node --target=node26 --format=cjs --outdir=dist --out-extension:.js=.cjs --external:../src/generated/prisma --log-level=warning",
+    "setup:db": "tsx scripts/setup-db.ts"
+  },
+  "dependencies": {
+    "@chakra-ui/react": "^3.38.0",
+    "@emotion/react": "^11.14.0",
+    "@formatjs/intl-localematcher": "^0.10.4",
+    "@prisma/client": "^6.19.3",
+    "@team6083/ui": "~0.4.0",
+    "jose": "^6.3.1",
+    "next": "^16.5.1",
+    "next-auth": "^5.0.0-beta.32",
+    "next-intl": "^4.17.2",
+    "next-themes": "^0.4.6",
+    "pino": "^10.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-icons": "^5.7.0",
+    "zod": "^4.1.8"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3",
+    "@types/node": "^26",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
+    "eslint": "^9",
+    "eslint-config-next": "^16.5.1",
+    "exceljs": "^4.4.0",
+    "prisma": "^6.16.0",
+    "tsx": "^4.20.0",
+    "typescript": "~6.0",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "prisma@6.19.3": true,
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "esbuild@0.28.2": true
+  }
+}
