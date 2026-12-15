@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { parseChoiceInput, parseMemberInput, parsePenaltyInput, parseViolationInput } from "./validation";
+import {
+  MEMBERS_PER_BATCH, parseChoiceInput, parseMemberInput, parseNewViolationsInput, parsePenaltyInput, parseSeasonInput, parseViolationInput,
+} from "./validation";
 
 const ID = "64b7f0c2a1b2c3d4e5f60718";
 const TZ = "Asia/Taipei";
@@ -70,5 +72,57 @@ describe("parseChoiceInput", () => {
   it("accepts known kinds only", () => {
     expect(parseChoiceInput({ kind: "penalty_task", label: "Sweep" })).toEqual({ ok: true, value: { kind: "penalty_task", label: "Sweep" } });
     expect(parseChoiceInput({ kind: "other", label: "Sweep" })).toEqual({ ok: false, fields: [{ field: "kind", code: "invalid" }] });
+  });
+});
+
+describe("parseNewViolationsInput", () => {
+  const id = (n: number) => n.toString(16).padStart(24, "0");
+  const base = { occurredAt: "2026-11-29T19:00", reason: "Late", points: "1" };
+
+  it("accepts several members at once", () => {
+    const result = parseNewViolationsInput({ ...base, memberIds: [id(1), id(2), id(3)] }, TZ);
+    expect(result.ok && result.value.memberIds).toEqual([id(1), id(2), id(3)]);
+  });
+
+  it("needs at least one member", () => {
+    for (const memberIds of [undefined, []]) {
+      const result = parseNewViolationsInput({ ...base, memberIds }, TZ);
+      expect(!result.ok && result.fields).toEqual([{ field: "memberIds", code: "required" }]);
+    }
+  });
+
+  it("rejects a bad id, a repeated member and too many members", () => {
+    const cases: [unknown, string][] = [
+      [[id(1), "nope"], "invalid"],
+      [id(1), "invalid"],
+      [[id(1), id(1)], "duplicate"],
+      [Array.from({ length: MEMBERS_PER_BATCH + 1 }, (_, i) => id(i + 1)), "too_many"],
+    ];
+    for (const [memberIds, code] of cases) {
+      const result = parseNewViolationsInput({ ...base, memberIds }, TZ);
+      expect(!result.ok && result.fields).toEqual([{ field: "memberIds", code }]);
+    }
+  });
+
+  it("does not take a single memberId", () => {
+    const result = parseNewViolationsInput({ ...base, memberIds: [id(1)], memberId: id(1) }, TZ);
+    expect(!result.ok && result.fields).toEqual([{ field: "memberId", code: "unknown_field" }]);
+  });
+});
+
+describe("parseSeasonInput", () => {
+  it("reads the start day as midnight in the team's time zone", () => {
+    const result = parseSeasonInput({ name: "2028", startsOn: "2027-08-01" }, TZ);
+    expect(result.ok && result.value.startsOn.toISOString()).toBe("2027-07-31T16:00:00.000Z");
+  });
+
+  it("wants a plain day, not a time", () => {
+    const result = parseSeasonInput({ name: "2028", startsOn: "2027-08-01T10:00" }, TZ);
+    expect(!result.ok && result.fields).toEqual([{ field: "startsOn", code: "invalid" }]);
+  });
+
+  it("requires both fields", () => {
+    const result = parseSeasonInput({}, TZ);
+    expect(!result.ok && result.fields.map((f) => f.field)).toEqual(["name", "startsOn"]);
   });
 });

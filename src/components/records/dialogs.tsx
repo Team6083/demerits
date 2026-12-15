@@ -1,16 +1,18 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
 import { SimpleGrid } from "@chakra-ui/react";
 
 import {
-  createMemberAction, createPenaltyAction, createViolationAction, updateMemberAction, updatePenaltyAction, updateViolationAction,
+  createMemberAction, createPenaltyAction, createViolationsAction, updateMemberAction, updatePenaltyAction, updateViolationAction,
 } from "@/app/actions";
 import { CheckboxField, formText, NoteField, SelectField, TextField } from "@/components/common/fields";
 import FormDialog from "@/components/common/FormDialog";
 import type { ChoiceDTO, MemberDTO, PenaltyDTO, ViolationDTO } from "@/lib/data/dto";
 import { toLocalDate, toLocalDateTime } from "@/lib/zoned-time";
+import MemberPicker from "./MemberPicker";
 
 type Open = { open: boolean; onOpenChange: (open: boolean) => void };
 
@@ -38,23 +40,27 @@ export function ViolationDialog(props: Open & {
   const { violation, members, reasons, timeZone, defaultMemberId, ...open } = props;
   const t = useTranslations("Violations");
   const tc = useTranslations("Common");
+  // Adding: one or more members at once. Editing: the record's one member.
+  const [memberIds, setMemberIds] = useState<string[]>(defaultMemberId ? [defaultMemberId] : []);
 
   const submit = (form: FormData) => {
-    const input = {
+    const shared = {
       occurredAt: formText(form, "occurredAt"),
-      memberId: formText(form, "memberId"),
       reason: formText(form, "reason"),
       points: formText(form, "points"),
       note: formText(form, "note"),
     };
-    return violation ? updateViolationAction(violation.id, violation.version, input) : createViolationAction(input);
+    return violation
+      ? updateViolationAction(violation.id, violation.version, { ...shared, memberId: formText(form, "memberId") })
+      : createViolationsAction({ ...shared, memberIds: form.getAll("memberIds") });
   };
 
   return (
     <FormDialog
       {...open}
+      size={violation ? "md" : "lg"}
       title={violation ? t("editTitle", { number: violation.number }) : t("addTitle")}
-      submitLabel={violation ? tc("save") : tc("add")}
+      submitLabel={violation ? tc("save") : memberIds.length > 1 ? t("addMany", { count: memberIds.length }) : tc("add")}
       onSubmit={submit}
       renderBody={(fieldError) => <>
         <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4}>
@@ -63,8 +69,11 @@ export function ViolationDialog(props: Open & {
           <TextField name="points" type="number" inputMode="numeric" required label={t("fields.points")} error={fieldError("points")}
             defaultValue={String(violation?.points ?? 1)} />
         </SimpleGrid>
-        <SelectField name="memberId" required label={t("fields.member")} error={fieldError("memberId")} placeholder={tc("choose")}
-          options={memberOptions(members, violation?.memberId)} defaultValue={violation?.memberId ?? defaultMemberId} />
+        {violation
+          ? <SelectField name="memberId" required label={t("fields.member")} error={fieldError("memberId")} placeholder={tc("choose")}
+            options={memberOptions(members, violation.memberId)} defaultValue={violation.memberId} />
+          : <MemberPicker name="memberIds" label={t("fields.members")} members={members} selected={memberIds} onChange={setMemberIds}
+            error={fieldError("memberIds")} />}
         <SelectField name="reason" required label={t("fields.reason")} error={fieldError("reason")} placeholder={tc("choose")}
           options={choiceOptions(reasons, violation?.reason)} defaultValue={violation?.reason} />
         <NoteField name="note" label={tc("note")} error={fieldError("note")} defaultValue={violation?.note} />

@@ -7,7 +7,13 @@ received, the points already scheduled or completed as penalties, and the points
 - Everyone with a role in `ALLOWED_ROLES` can read every record.
 - Only people with a role in `ADMIN_ROLES` can add, change or delete records, members and the lists of reasons and
   penalty tasks.
-- Every change is recorded in an audit log (who, what, when, which fields changed from what to what).
+- Every change is recorded in an audit log (who, what, when, which fields changed from what to what), which admins
+  read on the Change log page.
+- Points are counted per season. An admin starts a new season with a name and a start day; records dated from then
+  on belong to it, so everyone starts again from zero. Earlier seasons stay readable through the season picker. The
+  first season also takes every record dated before it, and without any season all records count together.
+- One violation can be recorded for several members at once (one record each), for example everyone absent from a
+  meeting.
 
 It replaces a shared spreadsheet; `scripts/import-xlsx.ts` imports that spreadsheet once.
 

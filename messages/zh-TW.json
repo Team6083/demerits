@@ -9,7 +9,9 @@
       "penalties": "處罰紀錄",
       "admin": "管理",
       "members": "隊員",
-      "choices": "選項"
+      "choices": "選項",
+      "seasons": "賽季",
+      "audit": "修改紀錄"
     }
   },
   "AuthError": {
@@ -55,7 +57,7 @@
     "inactive": "已離隊",
     "checkFields": "有欄位需要修正，請看上方的提示。",
     "adminOnlyTitle": "只有管理員可以使用",
-    "adminOnlyDescription": "只有管理員可以管理隊員與選項，需要修改請找管理員。",
+    "adminOnlyDescription": "只有管理員可以使用這一頁，需要修改資料請找管理員。",
     "notFoundTitle": "找不到這個頁面",
     "notFoundDescription": "這個頁面或紀錄不存在，或已經被刪除。",
     "home": "回到總覽"
@@ -85,7 +87,8 @@
       "not_found": "已經不存在，請重新選擇",
       "duplicate": "已經有了",
       "unknown_field": "不接受這個欄位",
-      "inactive": "這位隊員已離隊，請重新選擇"
+      "inactive": "這位隊員已離隊，請重新選擇",
+      "too_many": "一次最多選 100 位"
     }
   },
   "Overview": {
@@ -129,8 +132,20 @@
       "occurredAt": "日期時間",
       "member": "隊員",
       "reason": "原因",
-      "points": "點數"
-    }
+      "points": "點數",
+      "members": "隊員"
+    },
+    "addMany": "新增 {count} 筆"
+  },
+  "MemberPicker": {
+    "search": "搜尋姓名",
+    "selected": "已選 {count} 位",
+    "clear": "全部取消",
+    "noGroup": "未分組",
+    "wholeGroup": "整組勾選",
+    "clearGroup": "整組取消",
+    "noMatches": "沒有符合的隊員",
+    "help": "可以一次勾選好幾位，每人各記一筆。"
   },
   "Penalties": {
     "title": "處罰紀錄",
@@ -203,5 +218,93 @@
     "reasonsDescription": "新增違規紀錄時可以選的原因",
     "tasksTitle": "處罰項目",
     "tasksDescription": "安排處罰時可以選的項目"
+  },
+  "Seasons": {
+    "title": "賽季",
+    "description": "每個賽季的點數分開算，新賽季開始後大家從 0 點開始。舊賽季的紀錄都保留，可以在總覽、違規紀錄、處罰紀錄右上角切換回去看。",
+    "add": "開始新賽季",
+    "addTitle": "開始新賽季",
+    "editTitle": "編輯 {name} 賽季",
+    "picker": "賽季",
+    "option": "{name} 賽季",
+    "current": "目前",
+    "ongoing": "進行中",
+    "firstStart": "{date}（更早的紀錄也算這季）",
+    "nameHelp": "例如：2028",
+    "startsOnHelp": "這天起的紀錄算新賽季",
+    "emptyTitle": "還沒有設定賽季",
+    "emptyDescription": "目前所有紀錄算在一起。開始第一個賽季後，之前的紀錄都會算在第一個賽季裡。",
+    "deleteTitle": "要刪除這個賽季嗎？",
+    "deleteMessage": "{name} 賽季會被刪除，但紀錄不會刪除，這段期間的紀錄會改算到前一個賽季。",
+    "deleteFirstMessage": "{name} 賽季會被刪除，但紀錄不會刪除，這段期間的紀錄會改算到下一個賽季。",
+    "pastNotice": "你正在看 {name} 賽季的紀錄，不是目前的賽季。",
+    "fields": {
+      "name": "名稱",
+      "startsOn": "開始日期",
+      "lastDay": "最後一天"
+    }
+  },
+  "Audit": {
+    "title": "修改紀錄",
+    "description": "誰在什麼時候新增、修改或刪除了什麼。只有管理員看得到這一頁。",
+    "filter": "資料類型",
+    "allTypes": "全部類型",
+    "count": "共 {count} 筆",
+    "emptyTitle": "沒有修改紀錄",
+    "empty": "（空白）",
+    "unknownMember": "未知的隊員",
+    "yes": "是",
+    "no": "否",
+    "gone": "（已刪除）",
+    "importActor": "匯入試算表（{file}）",
+    "columns": {
+      "at": "時間",
+      "subject": "內容",
+      "changes": "變更",
+      "actor": "修改人"
+    },
+    "actions": {
+      "create": "新增",
+      "update": "修改",
+      "delete": "刪除"
+    },
+    "types": {
+      "violation": "違規紀錄",
+      "penalty": "處罰紀錄",
+      "member": "隊員",
+      "choice": "選項",
+      "season": "賽季"
+    },
+    "subjects": {
+      "violation": "{hasNumber, select, yes {第 {number} 號違規} other {一筆違規}}",
+      "penalty": "{hasNumber, select, yes {第 {number} 號處罰} other {一筆處罰}}",
+      "member": "{hasName, select, yes {隊員 {name}} other {一位隊員}}",
+      "choice": "{hasName, select, yes {選項「{name}」} other {一個選項}}",
+      "season": "{hasName, select, yes {{name} 賽季} other {一個賽季}}",
+      "other": "其他資料"
+    },
+    "kinds": {
+      "violation_reason": "違規原因",
+      "penalty_task": "處罰項目"
+    },
+    "fields": {
+      "number": "編號",
+      "occurredAt": "日期時間",
+      "scheduledOn": "日期",
+      "startsOn": "開始日期",
+      "memberId": "隊員",
+      "supervisorId": "監督人員",
+      "reason": "原因",
+      "task": "處罰項目",
+      "points": "點數",
+      "completed": "已完成",
+      "note": "備註",
+      "name": "名稱",
+      "position": "職務",
+      "group": "組別",
+      "active": "在隊",
+      "kind": "類別",
+      "label": "選項"
+    }
   }
 }

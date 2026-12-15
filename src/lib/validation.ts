@@ -1,5 +1,5 @@
 // Checks what forms send to server actions and reports problems with the team's field error codes
-// (required, invalid, too_long, out_of_range, surrounding_whitespace, unknown_field).
+// (required, invalid, too_long, too_many, out_of_range, duplicate, surrounding_whitespace, unknown_field).
 
 import type { FieldError } from "./action-result";
 import { parseLocalDateTime } from "./zoned-time";
@@ -8,6 +8,11 @@ export const NAME_MAX = 50;
 export const LABEL_MAX = 100;
 export const NOTE_MAX = 500;
 export const POINTS_MAX = 100;
+/** Most members one "add violation" can name at once. */
+export const MEMBERS_PER_BATCH = 100;
+
+const ID = /^[0-9a-f]{24}$/;
+const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 type Input = Record<string, unknown>;
 type Result<T> = { ok: true; value: T } | { ok: false; fields: FieldError[] };
@@ -50,11 +55,33 @@ class Checker {
       if (opts.required) this.error(field, "required");
       return null;
     }
-    if (typeof value !== "string" || !/^[0-9a-f]{24}$/.test(value)) {
+    if (typeof value !== "string" || !ID.test(value)) {
       this.error(field, "invalid");
       return null;
     }
     return value;
+  }
+
+  /** A non-empty list of distinct ids, at most `max` of them. */
+  idList(field: string, max: number): string[] {
+    const value = this.input[field];
+    if (value === undefined || value === null || (Array.isArray(value) && value.length === 0)) {
+      this.error(field, "required");
+      return [];
+    }
+    if (!Array.isArray(value) || !value.every((v) => typeof v === "string" && ID.test(v))) {
+      this.error(field, "invalid");
+      return [];
+    }
+    if (new Set(value).size !== value.length) {
+      this.error(field, "duplicate");
+      return [];
+    }
+    if (value.length > max) {
+      this.error(field, "too_many");
+      return [];
+    }
+    return value as string[];
   }
 
   points(field: string): number {
@@ -87,6 +114,18 @@ class Checker {
     return parsed ?? new Date(NaN);
   }
 
+  /** A calendar day, "YYYY-MM-DD", as midnight in `timeZone`. */
+  day(field: string, timeZone: string): Date {
+    const value = this.input[field];
+    if (value === undefined || value === null || value === "") {
+      this.error(field, "required");
+      return new Date(NaN);
+    }
+    const parsed = typeof value === "string" && LOCAL_DATE.test(value) ? parseLocalDateTime(value, timeZone) : null;
+    if (!parsed) this.error(field, "invalid");
+    return parsed ?? new Date(NaN);
+  }
+
   result<T>(value: T): Result<T> {
     return this.fields.length > 0 ? { ok: false, fields: this.fields } : { ok: true, value };
   }
@@ -112,6 +151,20 @@ export function parseViolationInput(input: Input, timeZone: string): Result<Viol
   return c.result({
     occurredAt: c.instant("occurredAt", timeZone),
     memberId: c.id("memberId", { required: true }),
+    reason: c.text("reason", { required: true, max: LABEL_MAX }),
+    points: c.points("points"),
+    note: c.text("note", { max: NOTE_MAX }),
+  });
+}
+
+export type NewViolationsInput = Omit<ViolationInput, "memberId"> & { memberIds: string[] };
+
+/** Adding violations: the same date, reason and points for one or more members, one record each. */
+export function parseNewViolationsInput(input: Input, timeZone: string): Result<NewViolationsInput> {
+  const c = new Checker(input, ["occurredAt", "memberIds", "reason", "points", "note"]);
+  return c.result({
+    occurredAt: c.instant("occurredAt", timeZone),
+    memberIds: c.idList("memberIds", MEMBERS_PER_BATCH),
     reason: c.text("reason", { required: true, max: LABEL_MAX }),
     points: c.points("points"),
     note: c.text("note", { max: NOTE_MAX }),
@@ -149,4 +202,14 @@ export function parseChoiceInput(input: Input): Result<{ kind: ChoiceKind; label
   const kind = input.kind;
   if (!(CHOICE_KINDS as readonly unknown[]).includes(kind)) c.fields.push({ field: "kind", code: "invalid" });
   return c.result({ kind: kind as ChoiceKind, label: c.text("label", { required: true, max: LABEL_MAX }) });
+}
+
+export type SeasonInput = { name: string; startsOn: Date };
+
+export function parseSeasonInput(input: Input, timeZone: string): Result<SeasonInput> {
+  const c = new Checker(input, ["name", "startsOn"]);
+  return c.result({
+    name: c.text("name", { required: true, max: NAME_MAX }),
+    startsOn: c.day("startsOn", timeZone),
+  });
 }

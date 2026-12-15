@@ -5,13 +5,17 @@ import type { Prisma } from "@/generated/prisma";
 import { type ActionResult, fail, ok } from "../action-result";
 import { diffChanges } from "../audit";
 import prisma from "../prisma";
-import type { ChoiceKind, MemberInput, PenaltyInput, ViolationInput } from "../validation";
+import type { ChoiceKind, MemberInput, NewViolationsInput, PenaltyInput, SeasonInput, ViolationInput } from "../validation";
 
 const MEMBER_FIELDS = ["name", "position", "group", "note", "active"] as const;
 const VIOLATION_FIELDS = ["occurredAt", "memberId", "reason", "points", "note"] as const;
 const PENALTY_FIELDS = ["scheduledOn", "memberId", "supervisorId", "task", "points", "completed", "note"] as const;
+const SEASON_FIELDS = ["name", "startsOn"] as const;
+// Created and deleted records also note their number in the audit log, so the entry still says which one it was.
+const NUMBERED = ["number"] as const;
 
-type ObjectType = "member" | "violation" | "penalty" | "choice";
+export const OBJECT_TYPES = ["violation", "penalty", "member", "choice", "season"] as const;
+export type ObjectType = (typeof OBJECT_TYPES)[number];
 
 async function audit(
   tx: Prisma.TransactionClient,
@@ -20,14 +24,14 @@ async function audit(
   await tx.auditEntry.create({ data: { ...entry, changes: entry.changes as Prisma.InputJsonValue } });
 }
 
-/** The next human-facing number for violations or penalties, atomically. */
-async function nextNumber(tx: Prisma.TransactionClient, name: "violation" | "penalty"): Promise<number> {
+/** The next `count` human-facing numbers for violations or penalties, atomically and consecutive. */
+async function nextNumbers(tx: Prisma.TransactionClient, name: "violation" | "penalty", count: number): Promise<number[]> {
   const counter = await tx.counter.upsert({
     where: { id: name },
-    create: { id: name, value: 1 },
-    update: { value: { increment: 1 } },
+    create: { id: name, value: count },
+    update: { value: { increment: count } },
   });
-  return counter.value;
+  return Array.from({ length: count }, (_, i) => counter.value - count + 1 + i);
 }
 
 // ---- Reads ----
@@ -46,6 +50,25 @@ export function listViolations(where: Prisma.ViolationWhereInput = {}) {
 
 export function listPenalties(where: Prisma.PenaltyWhereInput = {}) {
   return prisma.penalty.findMany({ where, orderBy: [{ scheduledOn: "desc" }, { number: "desc" }] });
+}
+
+export function listSeasons() {
+  return prisma.season.findMany({ orderBy: { startsOn: "asc" } });
+}
+
+/** One page of the audit log, newest first. */
+export async function listAudit(options: { page: number; pageSize: number; objectType?: ObjectType }) {
+  const where = options.objectType ? { objectType: options.objectType } : {};
+  const [entries, total] = await Promise.all([
+    prisma.auditEntry.findMany({
+      where,
+      orderBy: [{ at: "desc" }, { id: "desc" }],
+      skip: (options.page - 1) * options.pageSize,
+      take: options.pageSize,
+    }),
+    prisma.auditEntry.count({ where }),
+  ]);
+  return { entries, total };
 }
 
 export async function listChoices() {
@@ -149,18 +172,27 @@ export async function deleteMember(id: string, version: number, actor: string): 
 
 // ---- Violations ----
 
-export async function createViolation(input: ViolationInput, actor: string): Promise<ActionResult<{ id: string }>> {
+/** Adds the same violation for each member named, one record and one audit entry each, all or nothing. */
+export async function createViolations(input: NewViolationsInput, actor: string): Promise<ActionResult<{ ids: string[] }>> {
+  const { memberIds, ...shared } = input;
+  const memberFields = await checkMembers(memberIds, memberIds.map(() => "memberIds"));
   const fields = [
-    ...await checkMembers([input.memberId], ["memberId"]),
-    ...await checkChoice("violation_reason", input.reason, "reason"),
+    // One message for the picker is enough, whichever member it is about.
+    ...memberFields.slice(0, 1),
+    ...await checkChoice("violation_reason", shared.reason, "reason"),
   ];
   if (fields.length > 0) return fail("invalid_request", { fields });
 
   return prisma.$transaction(async (tx) => {
-    const number = await nextNumber(tx, "violation");
-    const violation = await tx.violation.create({ data: { ...input, number } });
-    await audit(tx, { actor, action: "create", objectType: "violation", objectId: violation.id, changes: diffChanges(null, input, VIOLATION_FIELDS) });
-    return ok({ id: violation.id });
+    const numbers = await nextNumbers(tx, "violation", memberIds.length);
+    const ids: string[] = [];
+    for (const [i, memberId] of memberIds.entries()) {
+      const data = { ...shared, memberId, number: numbers[i] };
+      const violation = await tx.violation.create({ data });
+      await audit(tx, { actor, action: "create", objectType: "violation", objectId: violation.id, changes: diffChanges(null, data, [...NUMBERED, ...VIOLATION_FIELDS]) });
+      ids.push(violation.id);
+    }
+    return ok({ ids });
   });
 }
 
@@ -182,7 +214,7 @@ export async function deleteViolation(id: string, version: number, actor: string
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.violation.deleteMany({ where: { id, version } });
     if (count === 0) return fail("version_conflict");
-    await audit(tx, { actor, action: "delete", objectType: "violation", objectId: id, changes: diffChanges(before, null, VIOLATION_FIELDS) });
+    await audit(tx, { actor, action: "delete", objectType: "violation", objectId: id, changes: diffChanges(before, null, [...NUMBERED, ...VIOLATION_FIELDS]) });
     return ok();
   });
 }
@@ -197,9 +229,10 @@ export async function createPenalty(input: PenaltyInput, actor: string): Promise
   if (fields.length > 0) return fail("invalid_request", { fields });
 
   return prisma.$transaction(async (tx) => {
-    const number = await nextNumber(tx, "penalty");
-    const penalty = await tx.penalty.create({ data: { ...input, number } });
-    await audit(tx, { actor, action: "create", objectType: "penalty", objectId: penalty.id, changes: diffChanges(null, input, PENALTY_FIELDS) });
+    const [number] = await nextNumbers(tx, "penalty", 1);
+    const data = { ...input, number };
+    const penalty = await tx.penalty.create({ data });
+    await audit(tx, { actor, action: "create", objectType: "penalty", objectId: penalty.id, changes: diffChanges(null, data, [...NUMBERED, ...PENALTY_FIELDS]) });
     return ok({ id: penalty.id });
   });
 }
@@ -233,7 +266,7 @@ export async function deletePenalty(id: string, version: number, actor: string):
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.penalty.deleteMany({ where: { id, version } });
     if (count === 0) return fail("version_conflict");
-    await audit(tx, { actor, action: "delete", objectType: "penalty", objectId: id, changes: diffChanges(before, null, PENALTY_FIELDS) });
+    await audit(tx, { actor, action: "delete", objectType: "penalty", objectId: id, changes: diffChanges(before, null, [...NUMBERED, ...PENALTY_FIELDS]) });
     return ok();
   });
 }
@@ -262,6 +295,54 @@ export async function deleteChoice(id: string, actor: string): Promise<ActionRes
   return prisma.$transaction(async (tx) => {
     await tx.choice.delete({ where: { id } });
     await audit(tx, { actor, action: "delete", objectType: "choice", objectId: id, changes: diffChanges(before, null, ["kind", "label"]) });
+    return ok();
+  });
+}
+
+// ---- Seasons ----
+
+/** Name and start day must each be unique; `except` is the season being edited. */
+async function seasonConflicts(input: SeasonInput, except?: string) {
+  const [byName, byStart] = await Promise.all([
+    prisma.season.findUnique({ where: { name: input.name } }),
+    prisma.season.findUnique({ where: { startsOn: input.startsOn } }),
+  ]);
+  return [
+    ...(byName && byName.id !== except ? [{ field: "name", code: "duplicate" }] : []),
+    ...(byStart && byStart.id !== except ? [{ field: "startsOn", code: "duplicate" }] : []),
+  ];
+}
+
+export async function createSeason(input: SeasonInput, actor: string): Promise<ActionResult<{ id: string }>> {
+  const fields = await seasonConflicts(input);
+  if (fields.length > 0) return fail("invalid_request", { fields });
+  return prisma.$transaction(async (tx) => {
+    const season = await tx.season.create({ data: input });
+    await audit(tx, { actor, action: "create", objectType: "season", objectId: season.id, changes: diffChanges(null, input, SEASON_FIELDS) });
+    return ok({ id: season.id });
+  });
+}
+
+export async function updateSeason(id: string, version: number, input: SeasonInput, actor: string): Promise<ActionResult> {
+  const before = await prisma.season.findUnique({ where: { id } });
+  const fields = before ? await seasonConflicts(input, id) : [];
+  if (fields.length > 0) return fail("invalid_request", { fields });
+  return updateVersioned("season", before, version, input, SEASON_FIELDS, actor, (tx) =>
+    tx.season.updateMany({ where: { id, version }, data: { ...input, version: { increment: 1 } } }));
+}
+
+/**
+ * Removes a season. Records are kept: the dates it covered go to the season before it (or, for the first season,
+ * to the one after it).
+ */
+export async function deleteSeason(id: string, version: number, actor: string): Promise<ActionResult> {
+  const before = await prisma.season.findUnique({ where: { id } });
+  if (!before) return fail("not_found");
+  if (before.version !== version) return fail("version_conflict");
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.season.deleteMany({ where: { id, version } });
+    if (count === 0) return fail("version_conflict");
+    await audit(tx, { actor, action: "delete", objectType: "season", objectId: id, changes: diffChanges(before, null, SEASON_FIELDS) });
     return ok();
   });
 }

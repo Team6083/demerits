@@ -21,6 +21,8 @@ export const INDEXES: IndexSpec[] = [
   spec("Penalty", ["memberId"], false),
   spec("Penalty", ["scheduledOn"], false),
   spec("Choice", ["kind", "label"], true),
+  spec("Season", ["name"], true),
+  spec("Season", ["startsOn"], true),
   spec("AuditEntry", ["at"], false),
   spec("AuditEntry", ["objectType", "objectId"], false),
 ];

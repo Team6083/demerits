@@ -71,6 +71,19 @@ model Penalty {
   @@index([scheduledOn])
 }
 
+// A season. Records dated from its start until the next season's start belong to it; the first season also takes
+// everything dated before its start. Points are counted per season, so each season starts again from zero.
+model Season {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  version   Int      @default(1)
+
+  name     String   @unique
+  // Midnight of the first day, in the team's time zone (TZ).
+  startsOn DateTime @unique
+}
+
 // Values offered in the violation reason and penalty task pickers.
 model Choice {
   id        String @id @default(auto()) @map("_id") @db.ObjectId

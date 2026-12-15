@@ -1,6 +1,6 @@
 // What server pages hand to client components: plain JSON, dates as RFC 3339 strings.
 
-import type { Choice, Member, Penalty, Violation } from "@/generated/prisma";
+import type { AuditEntry, Choice, Member, Penalty, Season, Violation } from "@/generated/prisma";
 
 export type MemberDTO = Pick<Member, "id" | "version" | "name" | "position" | "group" | "note" | "active">;
 export type ViolationDTO = Pick<Violation, "id" | "version" | "number" | "memberId" | "reason" | "points" | "note"> & { occurredAt: string };
@@ -29,3 +29,21 @@ export const toPenaltyDTO = (p: Penalty): PenaltyDTO => ({
 });
 
 export const toChoiceDTO = ({ id, label }: Choice): ChoiceDTO => ({ id, label });
+
+export type SeasonDTO = Pick<Season, "id" | "version" | "name"> & {
+  startsOn: string;
+  /** End of the season (exclusive): the next season's start, or null for the latest. */
+  until: string | null;
+};
+
+export const toSeasonDTO = (s: Season & { until: Date | null }): SeasonDTO =>
+  ({ id: s.id, version: s.version, name: s.name, startsOn: s.startsOn.toISOString(), until: s.until?.toISOString() ?? null });
+
+export type AuditChange = { field: string; from: unknown; to: unknown };
+
+export type AuditDTO = Pick<AuditEntry, "id" | "actor" | "action" | "objectType" | "objectId"> & {
+  at: string;
+  changes: AuditChange[];
+  /** Says which record the entry is about, even after the record is gone. */
+  subject: { number?: number; name?: string; gone: boolean };
+};

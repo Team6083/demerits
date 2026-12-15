@@ -6,6 +6,8 @@ import { FactList, MemberAvatar, PageColumn, TitleBar } from "@team6083/ui";
 
 import { pageViewer } from "@/components/common/PageGate";
 import PenaltiesPanel from "@/components/records/PenaltiesPanel";
+import SeasonNotice from "@/components/records/SeasonNotice";
+import SeasonPicker from "@/components/records/SeasonPicker";
 import { OutstandingBadge } from "@/components/records/SummaryPanel";
 import ViolationsPanel from "@/components/records/ViolationsPanel";
 import { loadRecords } from "@/lib/data/page-data";
@@ -35,7 +37,9 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           start={<MemberAvatar name={summary.name} />}
           after={!summary.active && <Badge>{tc("inactive")}</Badge>}
           description={[summary.position, summary.group].filter(Boolean).join(" · ") || undefined}
+          end={<SeasonPicker seasons={data.seasons} selectedId={data.season?.id ?? null} />}
         />
+        <SeasonNotice season={data.season} isCurrent={data.isCurrentSeason} />
         <FactList items={[
           { label: t("violationPoints"), value: summary.violationPoints },
           { label: t("scheduled"), value: summary.scheduledPoints },

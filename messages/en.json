@@ -9,7 +9,9 @@
       "penalties": "Penalties",
       "admin": "Admin",
       "members": "Members",
-      "choices": "Lists"
+      "choices": "Lists",
+      "seasons": "Seasons",
+      "audit": "Change log"
     }
   },
   "AuthError": {
@@ -55,7 +57,7 @@
     "inactive": "Inactive",
     "checkFields": "Some fields need fixing; see the messages above.",
     "adminOnlyTitle": "Admins only",
-    "adminOnlyDescription": "Only admins can manage members and lists. Ask an admin if you need a change.",
+    "adminOnlyDescription": "Only admins can use this page. Ask an admin if something needs changing.",
     "notFoundTitle": "Page not found",
     "notFoundDescription": "This page or record does not exist, or it was deleted.",
     "home": "Back to overview"
@@ -85,7 +87,8 @@
       "not_found": "No longer exists; pick another",
       "duplicate": "Already exists",
       "unknown_field": "Not accepted",
-      "inactive": "This member is inactive; pick another"
+      "inactive": "This member is inactive; pick another",
+      "too_many": "Pick at most 100 at a time"
     }
   },
   "Overview": {
@@ -129,8 +132,20 @@
       "occurredAt": "Date and time",
       "member": "Member",
       "reason": "Reason",
-      "points": "Points"
-    }
+      "points": "Points",
+      "members": "Members"
+    },
+    "addMany": "Add {count}"
+  },
+  "MemberPicker": {
+    "search": "Search names",
+    "selected": "{count} selected",
+    "clear": "Clear",
+    "noGroup": "No group",
+    "wholeGroup": "Select group",
+    "clearGroup": "Clear group",
+    "noMatches": "No matching members",
+    "help": "Pick several to record the same violation for each of them."
   },
   "Penalties": {
     "title": "Penalties",
@@ -203,5 +218,93 @@
     "reasonsDescription": "Offered when recording a violation",
     "tasksTitle": "Penalty tasks",
     "tasksDescription": "Offered when scheduling a penalty"
+  },
+  "Seasons": {
+    "title": "Seasons",
+    "description": "Points are counted per season, so everyone starts from 0 in a new season. Earlier seasons' records are kept; switch back to them at the top right of the overview, violations and penalties.",
+    "add": "Start a new season",
+    "addTitle": "Start a new season",
+    "editTitle": "Edit season {name}",
+    "picker": "Season",
+    "option": "Season {name}",
+    "current": "Current",
+    "ongoing": "Ongoing",
+    "firstStart": "{date} (earlier records count here too)",
+    "nameHelp": "For example: 2028",
+    "startsOnHelp": "Records from this day on count in this season",
+    "emptyTitle": "No seasons yet",
+    "emptyDescription": "All records count together for now. Once the first season starts, every earlier record counts in it.",
+    "deleteTitle": "Delete this season?",
+    "deleteMessage": "Season {name} will be deleted. Its records are kept and count in the season before it.",
+    "deleteFirstMessage": "Season {name} will be deleted. Its records are kept and count in the season after it.",
+    "pastNotice": "You are looking at season {name}, not the current season.",
+    "fields": {
+      "name": "Name",
+      "startsOn": "Starts on",
+      "lastDay": "Last day"
+    }
+  },
+  "Audit": {
+    "title": "Change log",
+    "description": "Who added, changed or deleted what, and when. Only admins see this page.",
+    "filter": "Record type",
+    "allTypes": "All types",
+    "count": "{count} entries",
+    "emptyTitle": "No changes recorded",
+    "empty": "(empty)",
+    "unknownMember": "Unknown member",
+    "yes": "Yes",
+    "no": "No",
+    "gone": " (deleted)",
+    "importActor": "Spreadsheet import ({file})",
+    "columns": {
+      "at": "Time",
+      "subject": "What",
+      "changes": "Changes",
+      "actor": "By"
+    },
+    "actions": {
+      "create": "Added",
+      "update": "Changed",
+      "delete": "Deleted"
+    },
+    "types": {
+      "violation": "Violations",
+      "penalty": "Penalties",
+      "member": "Members",
+      "choice": "Choices",
+      "season": "Seasons"
+    },
+    "subjects": {
+      "violation": "{hasNumber, select, yes {Violation #{number}} other {A violation}}",
+      "penalty": "{hasNumber, select, yes {Penalty #{number}} other {A penalty}}",
+      "member": "{hasName, select, yes {Member {name}} other {A member}}",
+      "choice": "{hasName, select, yes {Choice “{name}”} other {A choice}}",
+      "season": "{hasName, select, yes {Season {name}} other {A season}}",
+      "other": "Other record"
+    },
+    "kinds": {
+      "violation_reason": "Violation reason",
+      "penalty_task": "Penalty task"
+    },
+    "fields": {
+      "number": "Number",
+      "occurredAt": "Date and time",
+      "scheduledOn": "Date",
+      "startsOn": "Starts on",
+      "memberId": "Member",
+      "supervisorId": "Supervisor",
+      "reason": "Reason",
+      "task": "Task",
+      "points": "Points",
+      "completed": "Completed",
+      "note": "Note",
+      "name": "Name",
+      "position": "Position",
+      "group": "Group",
+      "active": "Active",
+      "kind": "Kind",
+      "label": "Choice"
+    }
   }
 }

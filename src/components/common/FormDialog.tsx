@@ -23,8 +23,9 @@ export default function FormDialog(props: {
   onSubmit: (form: FormData) => Promise<ActionResult<unknown>>;
   onDone?: () => void;
   danger?: boolean;
+  size?: "sm" | "md" | "lg";
 }) {
-  const { open, onOpenChange, title, submitLabel, renderBody, onSubmit, onDone, danger } = props;
+  const { open, onOpenChange, title, submitLabel, renderBody, onSubmit, onDone, danger, size = "md" } = props;
   const t = useTranslations("Common");
   const { message, fieldMessage } = useActionMessages();
   const outdated = useAppOutdated();
@@ -62,7 +63,7 @@ export default function FormDialog(props: {
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={(e) => setOpen(e.open)} size="md" closeOnInteractOutside={false}>
+    <Dialog.Root open={open} onOpenChange={(e) => setOpen(e.open)} size={size} closeOnInteractOutside={false}>
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>

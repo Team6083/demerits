@@ -8,7 +8,9 @@ import { getTimeZone } from "@/lib/config";
 import * as records from "@/lib/data/records";
 import { logger } from "@/lib/logger";
 import { requireAdminActor } from "@/lib/session";
-import { parseChoiceInput, parseMemberInput, parsePenaltyInput, parseViolationInput } from "@/lib/validation";
+import {
+  parseChoiceInput, parseMemberInput, parseNewViolationsInput, parsePenaltyInput, parseSeasonInput, parseViolationInput,
+} from "@/lib/validation";
 
 type Input = Record<string, unknown>;
 
@@ -67,11 +69,12 @@ export async function deleteMemberAction(id: string, version: number) {
 
 // ---- Violations ----
 
-export async function createViolationAction(input: Input) {
-  return adminAction("createViolation", async (actor) => {
-    const parsed = parseViolationInput(input, getTimeZone());
+/** Adds the same violation for one or more members (`memberIds`), one record each. */
+export async function createViolationsAction(input: Input) {
+  return adminAction("createViolations", async (actor) => {
+    const parsed = parseNewViolationsInput(input, getTimeZone());
     if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
-    return records.createViolation(parsed.value, actor);
+    return records.createViolations(parsed.value, actor);
   });
 }
 
@@ -134,4 +137,28 @@ export async function createChoiceAction(input: Input) {
 
 export async function deleteChoiceAction(id: string) {
   return adminAction("deleteChoice", async (actor) => (isId(id) ? records.deleteChoice(id, actor) : fail("not_found")));
+}
+
+// ---- Seasons ----
+
+export async function createSeasonAction(input: Input) {
+  return adminAction("createSeason", async (actor) => {
+    const parsed = parseSeasonInput(input, getTimeZone());
+    if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
+    return records.createSeason(parsed.value, actor);
+  });
+}
+
+export async function updateSeasonAction(id: string, version: number, input: Input) {
+  return adminAction("updateSeason", async (actor) => {
+    if (!isId(id)) return fail("not_found");
+    if (!isVersion(version)) return badVersion();
+    const parsed = parseSeasonInput(input, getTimeZone());
+    if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
+    return records.updateSeason(id, version, parsed.value, actor);
+  });
+}
+
+export async function deleteSeasonAction(id: string, version: number) {
+  return adminAction("deleteSeason", async (actor) => (!isId(id) ? fail("not_found") : isVersion(version) ? records.deleteSeason(id, version, actor) : badVersion()));
 }
