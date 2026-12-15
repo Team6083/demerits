@@ -88,8 +88,9 @@ export function PenaltyDialog(props: Open & {
   tasks: ChoiceDTO[];
   timeZone: string;
   defaultMemberId?: string;
+  defaultPoints?: number;
 }) {
-  const { penalty, members, tasks, timeZone, defaultMemberId, ...open } = props;
+  const { penalty, members, tasks, timeZone, defaultMemberId, defaultPoints, ...open } = props;
   const t = useTranslations("Penalties");
   const tc = useTranslations("Common");
 
@@ -117,7 +118,7 @@ export function PenaltyDialog(props: Open & {
           <TextField name="scheduledOn" type="date" required label={t("fields.scheduledOn")} error={fieldError("scheduledOn")}
             defaultValue={toLocalDate(penalty ? new Date(penalty.scheduledOn) : new Date(), timeZone)} />
           <TextField name="points" type="number" inputMode="numeric" required label={t("fields.points")} error={fieldError("points")}
-            defaultValue={String(penalty?.points ?? 1)} helper={t("pointsHelp")} />
+            defaultValue={String(penalty?.points ?? defaultPoints ?? 1)} helper={t("pointsHelp")} />
         </SimpleGrid>
         <SelectField name="memberId" required label={t("fields.member")} error={fieldError("memberId")} placeholder={tc("choose")}
           options={memberOptions(members, penalty?.memberId)} defaultValue={penalty?.memberId ?? defaultMemberId} />

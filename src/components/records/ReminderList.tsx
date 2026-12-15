@@ -1,19 +1,22 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 
-import { Alert, Stack, Text } from "@chakra-ui/react";
+import { Card, Text } from "@chakra-ui/react";
 
 import { useDates } from "@/components/common/format";
 import type { PenaltyReminder } from "@/lib/data/page-data";
 import { nextThreshold, pointLevel, RECENT_DAYS, type ReminderSettings } from "@/lib/reminders";
+import ReminderRows, { type ReminderRow, topStatus } from "./ReminderRows";
 
 const STATUS = { overdue: "error", today: "warning", soon: "info" } as const;
 
 /**
- * A member's reminders: where their outstanding points (not yet covered by a penalty) stand against the
- * thresholds, penalties overdue or coming up, and records added lately. `points` is null when the page shows an
- * earlier season, where thresholds do not apply.
+ * A member's reminders in one card, the most serious first: where their outstanding points (not yet covered by a
+ * penalty) stand against the thresholds, penalties overdue or coming up, and records added lately. `points` is null
+ * when the page shows an earlier season, where thresholds do not apply. The card's border takes the most serious
+ * reminder's color; `header` goes above the list.
  */
 export default function ReminderList(props: {
   points: number | null;
@@ -21,6 +24,7 @@ export default function ReminderList(props: {
   penalties: PenaltyReminder[];
   newViolations: number;
   newPenalties: number;
+  header?: ReactNode;
 }) {
   const { points, settings, penalties, newViolations, newPenalties } = props;
   const t = useTranslations("Reminders");
@@ -31,50 +35,41 @@ export default function ReminderList(props: {
   const level = owed === null ? null : pointLevel(owed, settings);
   const next = owed === null ? null : nextThreshold(owed, settings);
 
+  const rows: ReminderRow[] = [];
+  if (level === "alert") {
+    rows.push({ key: "points", status: "error", title: t("alertTitle", { points: owed ?? 0 }), text: t("alertDescription", { threshold: settings.alertPoints }) });
+  } else if (level === "warn" && next) {
+    rows.push({
+      key: "points",
+      status: "warning",
+      title: t("warnTitle", { points: owed ?? 0 }),
+      text: t("warnDescription", { threshold: settings.warnPoints, remaining: next.remaining, next: next.at }),
+    });
+  }
+  for (const { penalty, due } of penalties) {
+    const state = due.state as keyof typeof STATUS;
+    if (!(state in STATUS)) continue;
+    const args = { number: penalty.number, task: penalty.task, date: dates.date(penalty.scheduledOn), days: Math.abs(due.days) };
+    rows.push({ key: penalty.id, status: STATUS[state], text: t(`penalty.${state}`, args) });
+  }
+  if (newViolations + newPenalties > 0) {
+    rows.push({ key: "recent", status: "info", text: t("recent", { days: RECENT_DAYS, violations: newViolations, penalties: newPenalties }) });
+  }
+  const okLine = level === "ok" && next ? t("okLine", { points: owed ?? 0, remaining: next.remaining, next: next.at }) : null;
+
+  if (rows.length === 0 && !okLine && !props.header) return null;
+  const status = topStatus(rows);
+
   return (
-    <Stack gap={2}>
-      {level === "alert" && (
-        <Alert.Root status="error">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>{t("alertTitle", { points: points ?? 0 })}</Alert.Title>
-            <Alert.Description>{t("alertDescription", { threshold: settings.alertPoints })}</Alert.Description>
-          </Alert.Content>
-        </Alert.Root>
+    <Card.Root size="sm" variant="outline" borderWidth={status === "info" || !status ? "1px" : "2px"}
+      borderColor={status === "error" ? "border.error" : status === "warning" ? "border.warning" : undefined}>
+      {props.header && <Card.Header>{props.header}</Card.Header>}
+      {(rows.length > 0 || okLine) && (
+        <Card.Body gap={3}>
+          {rows.length > 0 && <ReminderRows rows={rows} />}
+          {okLine && <Text textStyle="sm" color="fg.muted">{okLine}</Text>}
+        </Card.Body>
       )}
-      {level === "warn" && next && (
-        <Alert.Root status="warning">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>{t("warnTitle", { points: points ?? 0 })}</Alert.Title>
-            <Alert.Description>{t("warnDescription", { threshold: settings.warnPoints, remaining: next.remaining, next: next.at })}</Alert.Description>
-          </Alert.Content>
-        </Alert.Root>
-      )}
-      {level === "ok" && next && (
-        <Text textStyle="sm" color="fg.muted">{t("okLine", { points: owed ?? 0, remaining: next.remaining, next: next.at })}</Text>
-      )}
-
-      {penalties.map(({ penalty, due }) => {
-        const state = due.state as keyof typeof STATUS;
-        if (!(state in STATUS)) return null;
-        const args = { number: penalty.number, task: penalty.task, date: dates.date(penalty.scheduledOn), days: Math.abs(due.days) };
-        return (
-          <Alert.Root key={penalty.id} status={STATUS[state]}>
-            <Alert.Indicator />
-            <Alert.Content><Alert.Description>{t(`penalty.${state}`, args)}</Alert.Description></Alert.Content>
-          </Alert.Root>
-        );
-      })}
-
-      {newViolations + newPenalties > 0 && (
-        <Alert.Root status="info" variant="surface">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>{t("recent", { days: RECENT_DAYS, violations: newViolations, penalties: newPenalties })}</Alert.Description>
-          </Alert.Content>
-        </Alert.Root>
-      )}
-    </Stack>
+    </Card.Root>
   );
 }

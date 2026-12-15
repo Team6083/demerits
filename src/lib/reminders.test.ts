@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { daysBetween, DEFAULT_SETTINGS, needsReminder, nextThreshold, penaltyDue, pointLevel } from "./reminders";
+import { daysBetween, DEFAULT_SETTINGS, needsReminder, nextThreshold, penaltyDue, pointLevel, workOrder } from "./reminders";
 
 const TZ = "Asia/Taipei";
 const settings = { warnPoints: 3, alertPoints: 5, dueSoonDays: 3 };
@@ -53,5 +53,30 @@ describe("penaltyDue", () => {
     expect(needsReminder("done")).toBe(false);
     expect(needsReminder("overdue")).toBe(true);
     expect(needsReminder("later")).toBe(false);
+  });
+});
+
+describe("workOrder", () => {
+  const on = (date: string, completed = false) => ({ completed, scheduledOn: `${date}T00:00:00+08:00` });
+  const sorted = (list: { name: string; p: { completed: boolean; scheduledOn: string }; due?: { state: "overdue" | "today" | "soon" | "later" | "done"; days: number } }[]) =>
+    [...list].sort((a, b) => workOrder(a.p, a.due) - workOrder(b.p, b.due)).map((x) => x.name);
+
+  it("puts overdue first, then today, coming up and later, then completed", () => {
+    expect(sorted([
+      { name: "done-old", p: on("2026-11-01", true), due: { state: "done", days: 0 } },
+      { name: "later", p: on("2026-12-30"), due: { state: "later", days: 15 } },
+      { name: "soon", p: on("2026-12-17"), due: { state: "soon", days: 2 } },
+      { name: "done-new", p: on("2026-12-01", true), due: { state: "done", days: 0 } },
+      { name: "overdue-recent", p: on("2026-12-12"), due: { state: "overdue", days: -3 } },
+      { name: "today", p: on("2026-12-15"), due: { state: "today", days: 0 } },
+      { name: "overdue-old", p: on("2026-11-29"), due: { state: "overdue", days: -16 } },
+    ])).toEqual(["overdue-old", "overdue-recent", "today", "soon", "later", "done-new", "done-old"]);
+  });
+
+  it("treats an open penalty without due information as later", () => {
+    expect(sorted([
+      { name: "unknown", p: on("2026-12-20") },
+      { name: "soon", p: on("2026-12-30"), due: { state: "soon", days: 1 } },
+    ])).toEqual(["soon", "unknown"]);
   });
 });

@@ -39,7 +39,8 @@ export default async function OverviewPage() {
         newPenalties={data.penalties.filter(isMyNew).length}
         admin={admin}
       />
-      <SummaryPanel rows={data.summary} settings={data.settings} />
+      <SummaryPanel rows={data.summary} settings={data.settings}
+        schedule={viewer.isAdmin ? { members: data.members, tasks: data.tasks, timeZone: data.timeZone } : undefined} />
     </Stack>
   );
 }

@@ -7,6 +7,7 @@ import { LuArrowRight } from "react-icons/lu";
 import type { loadAccountLink, loadAdminReminders, PenaltyReminder } from "@/lib/data/page-data";
 import type { ReminderSettings } from "@/lib/reminders";
 import ReminderList from "./ReminderList";
+import ReminderRows, { type ReminderRow, topStatus } from "./ReminderRows";
 
 type Link = Awaited<ReturnType<typeof loadAccountLink>>;
 
@@ -26,11 +27,17 @@ export default async function OverviewReminders(props: {
   const { link, admin } = props;
   const t = await getTranslations("Reminders");
 
-  const adminItems = admin ? [
+  const adminRows: ReminderRow[] = (admin ? [
     { count: admin.withoutEmail, status: "warning" as const, text: t("admin.withoutEmail", { count: admin.withoutEmail }), href: "/admin/members" },
     { count: admin.overdue, status: "error" as const, text: t("admin.overdue", { count: admin.overdue }), href: "/penalties?status=overdue" },
     { count: admin.upcoming, status: "info" as const, text: t("admin.upcoming", { count: admin.upcoming, days: admin.dueSoonDays }), href: "/penalties?status=upcoming" },
-  ].filter((item) => item.count > 0) : [];
+  ] : []).filter((item) => item.count > 0).map((item) => ({
+    key: item.href,
+    status: item.status,
+    text: item.text,
+    action: <Button asChild size="xs" variant="outline"><NextLink href={item.href}>{t("admin.open")}</NextLink></Button>,
+  }));
+  const adminStatus = topStatus(adminRows);
 
   return (
     <Stack gap={4}>
@@ -44,32 +51,24 @@ export default async function OverviewReminders(props: {
         </Alert.Root>
       )}
       {link.status === "linked" && (
-        <Card.Root size="sm" variant="outline">
-          <Card.Header>
+        <ReminderList points={props.points} settings={props.settings} penalties={props.penalties}
+          newViolations={props.newViolations} newPenalties={props.newPenalties}
+          header={(
             <HStack justify="space-between" wrap="wrap" gap={2}>
               <Card.Title>{t("mine", { name: link.memberName })}</Card.Title>
               <Button asChild size="xs" variant="ghost">
                 <NextLink href={`/members/${link.memberId}`}>{t("myRecords")}<LuArrowRight /></NextLink>
               </Button>
             </HStack>
-          </Card.Header>
-          <Card.Body>
-            <ReminderList points={props.points} settings={props.settings} penalties={props.penalties}
-              newViolations={props.newViolations} newPenalties={props.newPenalties} />
-          </Card.Body>
-        </Card.Root>
+          )} />
       )}
 
-      {adminItems.length > 0 && (
-        <Stack gap={2}>
-          {adminItems.map((item) => (
-            <Alert.Root key={item.href} status={item.status} variant="surface">
-              <Alert.Indicator />
-              <Alert.Content><Alert.Description>{item.text}</Alert.Description></Alert.Content>
-              <Button asChild size="xs" variant="outline" alignSelf="center"><NextLink href={item.href}>{t("admin.open")}</NextLink></Button>
-            </Alert.Root>
-          ))}
-        </Stack>
+      {adminRows.length > 0 && (
+        <Card.Root size="sm" variant="outline" borderWidth={adminStatus === "info" ? "1px" : "2px"}
+          borderColor={adminStatus === "error" ? "border.error" : adminStatus === "warning" ? "border.warning" : undefined}>
+          <Card.Header><Card.Title>{t("admin.title")}</Card.Title></Card.Header>
+          <Card.Body><ReminderRows rows={adminRows} /></Card.Body>
+        </Card.Root>
       )}
     </Stack>
   );

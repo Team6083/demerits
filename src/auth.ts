@@ -8,6 +8,7 @@ import Keycloak from "next-auth/providers/keycloak";
 import { evaluateAccess, extractRoles, parseTokenAlgorithms } from "./lib/auth-roles";
 import { getAdminRoles, getAllowedRoles } from "./lib/config";
 import { logger } from "./lib/logger";
+import { shareRecent } from "./lib/share-recent";
 
 declare module "next-auth" {
   interface Session {
@@ -77,7 +78,23 @@ function accessFor(roles: string[]) {
   return evaluateAccess(roles, getAdminRoles(), getAllowedRoles());
 }
 
-async function refreshTokens(refreshToken: string) {
+type RefreshedTokens = { access_token: string; expires_in: number; refresh_token?: string; id_token?: string };
+
+// One refresh per refresh token, shared for a minute: see src/lib/share-recent.ts for why. Kept on globalThis because
+// the proxy and the pages are bundled separately, each with its own copy of this module, in one server process.
+const globalForRefresh = globalThis as { demeritsShareRefresh?: ReturnType<typeof shareRecent<RefreshedTokens>> };
+const shareRefresh = globalForRefresh.demeritsShareRefresh ??= shareRecent<RefreshedTokens>(60_000);
+
+async function sha256(text: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Buffer.from(digest).toString("base64url");
+}
+
+async function refreshTokensOnce(refreshToken: string) {
+  return shareRefresh(await sha256(refreshToken), () => refreshTokens(refreshToken));
+}
+
+async function refreshTokens(refreshToken: string): Promise<RefreshedTokens> {
   const response = await fetch(`${keycloakIssuer()}/protocol/openid-connect/token`, {
     method: "POST",
     body: new URLSearchParams({
@@ -89,7 +106,7 @@ async function refreshTokens(refreshToken: string) {
   });
   const body = await response.json();
   if (!response.ok) throw Object.assign(new Error("refresh failed"), { oauthError: body?.error as string | undefined });
-  return body as { access_token: string; expires_in: number; refresh_token?: string; id_token?: string };
+  return body as RefreshedTokens;
 }
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
@@ -133,7 +150,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (!token.refreshToken) return null;
 
       try {
-        const tokens = await refreshTokens(token.refreshToken);
+        const tokens = await refreshTokensOnce(token.refreshToken);
         const { sub, roles } = await verifyAccessToken(tokens.access_token);
         if (sub !== token.sub) {
           logger.warn("ending session: refreshed token belongs to another subject");

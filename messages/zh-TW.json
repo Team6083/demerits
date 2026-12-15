@@ -99,7 +99,6 @@
     "description": "每位隊員的點數。未安排的點數表示還需要安排處罰。",
     "searchPlaceholder": "搜尋姓名、組別、職務",
     "emptyTitle": "還沒有隊員",
-    "owingOnly": "只顯示有未安排點數的隊員",
     "showInactive": "顯示已離隊的隊員",
     "columns": {
       "name": "姓名",
@@ -118,7 +117,17 @@
       "scheduled": "已安排處罰的點數",
       "completed": "已完成處罰的點數"
     },
-    "warnedOnly": "只顯示未安排點數達到 {points} 點的隊員"
+    "warnedOnly": "只顯示未安排點數達到 {points} 點的隊員",
+    "schedule": "安排處罰",
+    "showOthers": "顯示其他 {count} 位沒有未安排點數的隊員",
+    "showOwingOnly": "只顯示需要安排處罰的隊員",
+    "phoneLine": "違規 {violations}・已安排 {scheduled}・已完成 {completed}",
+    "phoneSort": {
+      "label": "排序",
+      "outstanding": "排序：未安排點數（多到少）",
+      "violations": "排序：違規點數（多到少）",
+      "name": "排序：姓名"
+    }
   },
   "Violations": {
     "title": "違規紀錄",
@@ -355,7 +364,8 @@
       "overdue": "{count} 筆處罰已經過了日期，還沒標記完成。",
       "upcoming": "{count} 筆處罰在 {days} 天內要做。",
       "open": "查看",
-      "withoutEmail": "{count} 位在隊隊員還沒填 email，登入後系統認不出他們。"
+      "withoutEmail": "{count} 位在隊隊員還沒填 email，登入後系統認不出他們。",
+      "title": "需要處理"
     },
     "unlinked": {
       "title": "系統還認不出你是哪位隊員",

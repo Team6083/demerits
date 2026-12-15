@@ -4,15 +4,17 @@ import NextLink from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { Badge, Checkbox, Field, Link, NativeSelect, Stack } from "@chakra-ui/react";
+import { Badge, Box, Button, Checkbox, Field, HStack, Link, NativeSelect, Stack, Text } from "@chakra-ui/react";
 import { type DataColumn, type DataSort, DataTable, EmptyState, FilterBar } from "@team6083/ui";
-import { LuUsers } from "react-icons/lu";
+import { LuCalendarPlus, LuUsers } from "react-icons/lu";
 
 import { matchesSearch } from "@/components/common/format";
 import PointStats, { outstandingPalette } from "@/components/records/PointStats";
+import type { ChoiceDTO, MemberDTO } from "@/lib/data/dto";
 import { pointLevel, type ReminderSettings } from "@/lib/reminders";
 import type { MemberSummary } from "@/lib/summary";
 import { totalsOf } from "@/lib/summary";
+import { PenaltyDialog } from "./dialogs";
 
 /**
  * Outstanding points, what a member still owes a penalty for: the number the thresholds apply to. Yellow from the
@@ -26,16 +28,25 @@ export function OutstandingBadge({ points, settings, size }: { points: number; s
   return <Badge size={size} colorPalette={palette} variant={level === "ok" ? "subtle" : "solid"} fontWeight="bold">{points}</Badge>;
 }
 
-export default function SummaryPanel({ rows, settings }: { rows: MemberSummary[]; settings: ReminderSettings }) {
+/** What an admin needs to schedule a penalty from the overview. */
+export type ScheduleData = { members: MemberDTO[]; tasks: ChoiceDTO[]; timeZone: string };
+
+/**
+ * Every member's points. Members who owe nothing are folded away below the list until asked for (unless nobody owes
+ * anything or a search is typed). Admins get a button on each member who owes points that opens a new penalty for
+ * them, filled in with what they owe. On a phone, each member is a compact two-line row instead of a card.
+ */
+export default function SummaryPanel({ rows, settings, schedule }: { rows: MemberSummary[]; settings: ReminderSettings; schedule?: ScheduleData }) {
   const t = useTranslations("Overview");
   const tc = useTranslations("Common");
 
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("");
-  const [owingOnly, setOwingOnly] = useState(false);
   const [warnedOnly, setWarnedOnly] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [sort, setSort] = useState<DataSort["by"]>({ key: "outstanding", direction: "desc" });
+  const [scheduling, setScheduling] = useState<MemberSummary | null>(null);
 
   const groups = useMemo(() => [...new Set(rows.map((r) => r.group).filter((g): g is string => !!g))].sort(), [rows]);
 
@@ -43,10 +54,18 @@ export default function SummaryPanel({ rows, settings }: { rows: MemberSummary[]
     (showInactive || r.active)
     && matchesSearch(search, r.name, r.group, r.position)
     && (!group || r.group === group)
-    && (!owingOnly || r.outstandingPoints > 0)
     && (!warnedOnly || r.outstandingPoints >= settings.warnPoints));
   const totals = totalsOf(filtered);
-  const activeCount = [group, owingOnly, warnedOnly, showInactive].filter(Boolean).length;
+  const activeCount = [group, warnedOnly, showInactive].filter(Boolean).length;
+
+  const owing = filtered.filter((r) => r.outstandingPoints > 0);
+  const canFold = owing.length > 0 && owing.length < filtered.length && !search.trim();
+  const folded = canFold && !showAll;
+  const shown = folded ? owing : filtered;
+
+  const scheduleButton = (r: MemberSummary) => schedule && r.outstandingPoints > 0 && (
+    <Button size="xs" variant="outline" onClick={() => setScheduling(r)}><LuCalendarPlus />{t("schedule")}</Button>
+  );
 
   const columns: DataColumn<MemberSummary>[] = [
     {
@@ -71,6 +90,22 @@ export default function SummaryPanel({ rows, settings }: { rows: MemberSummary[]
     { key: "violations", header: t("columns.violationPoints"), cell: (r) => r.violationPoints, sortValue: (r) => r.violationPoints, numeric: true },
     { key: "scheduled", header: t("columns.scheduled"), cell: (r) => r.scheduledPoints, sortValue: (r) => r.scheduledPoints, numeric: true },
     { key: "completed", header: t("columns.completed"), cell: (r) => r.completedPoints, sortValue: (r) => r.completedPoints, numeric: true },
+    ...(schedule ? [{ key: "schedule", header: "", cell: (r: MemberSummary) => scheduleButton(r) || null, width: "8rem" }] : []),
+  ];
+
+  // The phone list sorts like the table: by the same column's sortValue, empty values last.
+  const sortColumn = columns.find((c) => c.key === sort?.key && c.sortValue);
+  const phoneRows = !sort || !sortColumn ? shown : [...shown].sort((a, b) => {
+    const x = sortColumn.sortValue!(a), y = sortColumn.sortValue!(b);
+    if (x === null || x === undefined) return 1;
+    if (y === null || y === undefined) return -1;
+    const order = typeof x === "string" ? x.localeCompare(String(y), "zh-Hant") : Number(x) - Number(y);
+    return sort.direction === "asc" ? order : -order;
+  });
+  const phoneSorts = [
+    { value: "outstanding:desc", label: t("phoneSort.outstanding") },
+    { value: "violations:desc", label: t("phoneSort.violations") },
+    { value: "name:asc", label: t("phoneSort.name") },
   ];
 
   return (
@@ -80,7 +115,7 @@ export default function SummaryPanel({ rows, settings }: { rows: MemberSummary[]
         first={{
           label: t("stats.outstanding"),
           value: totals.outstandingPoints,
-          help: t("stats.owing", { count: filtered.filter((r) => r.outstandingPoints > 0).length }),
+          help: t("stats.owing", { count: owing.length }),
         }}
         rest={[
           { label: t("stats.violationPoints"), value: totals.violationPoints, help: t("stats.violationCount", { count: totals.violationCount }) },
@@ -92,7 +127,7 @@ export default function SummaryPanel({ rows, settings }: { rows: MemberSummary[]
       <FilterBar
         search={{ value: search, onChange: setSearch, placeholder: t("searchPlaceholder") }}
         activeCount={activeCount}
-        onClear={() => { setGroup(""); setOwingOnly(false); setWarnedOnly(false); setShowInactive(false); }}
+        onClear={() => { setGroup(""); setWarnedOnly(false); setShowInactive(false); }}
       >
         <Stack gap={3} minW="14rem">
           <Field.Root>
@@ -105,9 +140,6 @@ export default function SummaryPanel({ rows, settings }: { rows: MemberSummary[]
               <NativeSelect.Indicator />
             </NativeSelect.Root>
           </Field.Root>
-          <Checkbox.Root checked={owingOnly} onCheckedChange={(e) => setOwingOnly(e.checked === true)}>
-            <Checkbox.HiddenInput /><Checkbox.Control /><Checkbox.Label>{t("owingOnly")}</Checkbox.Label>
-          </Checkbox.Root>
           <Checkbox.Root checked={warnedOnly} onCheckedChange={(e) => setWarnedOnly(e.checked === true)}>
             <Checkbox.HiddenInput /><Checkbox.Control /><Checkbox.Label>{t("warnedOnly", { points: settings.warnPoints })}</Checkbox.Label>
           </Checkbox.Root>
@@ -117,15 +149,57 @@ export default function SummaryPanel({ rows, settings }: { rows: MemberSummary[]
         </Stack>
       </FilterBar>
 
-      <DataTable
-        aria-label={t("title")}
-        rows={filtered}
-        columns={columns}
-        getRowId={(r) => r.id}
-        sort={{ by: sort, onChange: setSort }}
-        emptyCell="—"
-        empty={<EmptyState icon={<LuUsers />} title={rows.length === 0 ? t("emptyTitle") : tc("noMatches")} />}
-      />
+      <Box hideBelow="md">
+        <DataTable
+          aria-label={t("title")}
+          rows={shown}
+          columns={columns}
+          getRowId={(r) => r.id}
+          sort={{ by: sort, onChange: setSort }}
+          emptyCell="—"
+          empty={<EmptyState icon={<LuUsers />} title={rows.length === 0 ? t("emptyTitle") : tc("noMatches")} />}
+        />
+      </Box>
+
+      <Stack hideFrom="md" gap={2}>
+        <NativeSelect.Root size="sm">
+          <NativeSelect.Field aria-label={t("phoneSort.label")} value={sort ? `${sort.key}:${sort.direction}` : "outstanding:desc"}
+            onChange={(e) => { const [key, direction] = e.target.value.split(":"); setSort({ key, direction: direction as "asc" | "desc" }); }}>
+            {phoneSorts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </NativeSelect.Field>
+          <NativeSelect.Indicator />
+        </NativeSelect.Root>
+        {phoneRows.length === 0 && <EmptyState icon={<LuUsers />} title={rows.length === 0 ? t("emptyTitle") : tc("noMatches")} />}
+        {phoneRows.map((r) => (
+          <Box key={r.id} borderWidth="1px" rounded="l2" px={3} py={2.5}>
+            <HStack justify="space-between" gap={2}>
+              <HStack gap={2} minW={0}>
+                <Link asChild fontWeight="medium"><NextLink href={`/members/${r.id}`}>{r.name}</NextLink></Link>
+                {!r.active && <Badge size="xs">{tc("inactive")}</Badge>}
+              </HStack>
+              <HStack gap={2} flexShrink={0}>
+                {scheduleButton(r)}
+                <OutstandingBadge points={r.outstandingPoints} settings={settings} size="lg" />
+              </HStack>
+            </HStack>
+            <Text textStyle="xs" color="fg.muted" mt={1}>
+              {[r.group, t("phoneLine", { violations: r.violationPoints, scheduled: r.scheduledPoints, completed: r.completedPoints })].filter(Boolean).join(" · ")}
+            </Text>
+          </Box>
+        ))}
+      </Stack>
+
+      {canFold && (
+        <Button variant="ghost" size="sm" alignSelf="center" onClick={() => setShowAll(!showAll)}>
+          {folded ? t("showOthers", { count: filtered.length - owing.length }) : t("showOwingOnly")}
+        </Button>
+      )}
+
+      {scheduling && schedule && (
+        <PenaltyDialog open onOpenChange={(open) => { if (!open) setScheduling(null); }}
+          members={schedule.members} tasks={schedule.tasks} timeZone={schedule.timeZone}
+          defaultMemberId={scheduling.id} defaultPoints={scheduling.outstandingPoints} />
+      )}
     </Stack>
   );
 }

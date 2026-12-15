@@ -22,6 +22,9 @@ received, the points already scheduled or completed as penalties, and the points
   thresholds an admin sets under Reminders (by default yellow from 3 points, red from 5), and penalties show whether
   they are overdue or coming up. Admins see how many active members have no email yet and how many penalties are
   overdue or coming up.
+- The overview lists members who owe points first and folds away the rest until asked for; admins schedule a penalty
+  from a member's row, filled in with what they owe. Penalty lists put what needs doing first: overdue, then coming
+  up, then completed.
 
 It replaces a shared spreadsheet; `scripts/import-xlsx.ts` imports that spreadsheet once.
 

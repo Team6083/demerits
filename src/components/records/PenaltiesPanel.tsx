@@ -13,7 +13,7 @@ import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { useRunAction } from "@/components/common/feedback";
 import { matchesSearch, useDates } from "@/components/common/format";
 import type { ChoiceDTO, MemberDTO, PenaltyDTO } from "@/lib/data/dto";
-import type { DueInfo } from "@/lib/reminders";
+import { type DueInfo, workOrder } from "@/lib/reminders";
 import { toLocalDate } from "@/lib/zoned-time";
 import { PenaltyDialog } from "./dialogs";
 
@@ -60,7 +60,8 @@ export default function PenaltiesPanel(props: {
   const [status, setStatus] = useState<Status>(initialStatus);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [sort, setSort] = useState<DataSort["by"]>({ key: "scheduledOn", direction: "desc" });
+  // What needs doing first, rather than newest first.
+  const [sort, setSort] = useState<DataSort["by"]>({ key: "status", direction: "asc" });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
@@ -101,7 +102,7 @@ export default function PenaltiesPanel(props: {
       key: "status",
       header: t("fields.status"),
       cell: (r) => <DueBadge completed={r.completed} due={due[r.id]} />,
-      sortValue: (r) => (r.completed ? 1 : 0),
+      sortValue: (r) => workOrder(r, due[r.id]),
     },
     { key: "supervisor", header: t("fields.supervisor"), cell: (r) => nameOf(r.supervisorId), priority: "secondary" },
     { key: "note", header: tc("note"), cell: (r) => r.note, priority: "secondary" },

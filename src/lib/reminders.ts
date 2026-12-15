@@ -58,3 +58,15 @@ export function penaltyDue(
 
 /** True for the states people should be reminded of. */
 export const needsReminder = (state: DueState) => state === "overdue" || state === "today" || state === "soon";
+
+const DUE_RANK: Partial<Record<DueState, number>> = { overdue: 0, today: 1, soon: 2 };
+
+/**
+ * Sort key that orders penalties by what needs doing: overdue first (longest overdue on top), then today, coming up
+ * and later ones (soonest on top), and completed ones last (latest on top).
+ */
+export function workOrder(penalty: { completed: boolean; scheduledOn: string | Date }, due?: DueInfo): number {
+  const time = new Date(penalty.scheduledOn).getTime();
+  if (penalty.completed) return 4e13 + (1e13 - time);
+  return (DUE_RANK[due?.state ?? "later"] ?? 3) * 1e13 + time;
+}

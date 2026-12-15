@@ -99,7 +99,6 @@
     "description": "Points per member. Outstanding points still need a penalty.",
     "searchPlaceholder": "Search names, groups, positions",
     "emptyTitle": "No members yet",
-    "owingOnly": "Only members with outstanding points",
     "showInactive": "Show inactive members",
     "columns": {
       "name": "Name",
@@ -118,7 +117,17 @@
       "scheduled": "Scheduled penalty points",
       "completed": "Completed penalty points"
     },
-    "warnedOnly": "Only members with {points} or more outstanding points"
+    "warnedOnly": "Only members with {points} or more outstanding points",
+    "schedule": "Schedule penalty",
+    "showOthers": "{count, plural, one {Show # more member} other {Show # more members}} with nothing outstanding",
+    "showOwingOnly": "Show only members who need a penalty",
+    "phoneLine": "Violations {violations} · scheduled {scheduled} · completed {completed}",
+    "phoneSort": {
+      "label": "Sort",
+      "outstanding": "Sort: outstanding points (most first)",
+      "violations": "Sort: violation points (most first)",
+      "name": "Sort: name"
+    }
   },
   "Violations": {
     "title": "Violations",
@@ -355,7 +364,8 @@
       "overdue": "{count, plural, one {# penalty is} other {# penalties are}} past its date and not marked done.",
       "upcoming": "{count, plural, one {# penalty is} other {# penalties are}} due within {days} days.",
       "open": "View",
-      "withoutEmail": "{count, plural, one {# active member has} other {# active members have}} no email, so the app cannot tell who they are when they sign in."
+      "withoutEmail": "{count, plural, one {# active member has} other {# active members have}} no email, so the app cannot tell who they are when they sign in.",
+      "title": "Needs attention"
     },
     "unlinked": {
       "title": "The app does not know which member you are yet",
