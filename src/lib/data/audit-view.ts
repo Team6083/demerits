@@ -17,20 +17,22 @@ function recorded(changes: AuditChange[], field: string): unknown {
 
 export async function toAuditDTOs(entries: AuditEntry[]): Promise<AuditDTO[]> {
   const idsOf = (type: string) => [...new Set(entries.filter((e) => e.objectType === type).map((e) => e.objectId))];
-  const [violations, penalties, members, seasons] = await Promise.all([
+  const [violations, penalties, members, seasons, links] = await Promise.all([
     prisma.violation.findMany({ where: { id: { in: idsOf("violation") } }, select: { id: true, number: true } }),
     prisma.penalty.findMany({ where: { id: { in: idsOf("penalty") } }, select: { id: true, number: true } }),
     prisma.member.findMany({ where: { id: { in: idsOf("member") } }, select: { id: true, name: true } }),
     prisma.season.findMany({ where: { id: { in: idsOf("season") } }, select: { id: true, name: true } }),
+    prisma.accountLink.findMany({ where: { id: { in: idsOf("link") } }, select: { id: true, accountName: true } }),
   ]);
   const numbers = new Map([...violations, ...penalties].map((r) => [r.id, r.number]));
-  const names = new Map([...members, ...seasons].map((r) => [r.id, r.name]));
+  const names = new Map([...members, ...seasons, ...links.map((l) => ({ id: l.id, name: l.accountName }))].map((r) => [r.id, r.name]));
+  const nameField: Record<string, string> = { choice: "label", link: "accountName" };
   // Choices are deleted outright and never renamed, so their label in the entry is all there is.
 
   return entries.map((entry) => {
     const changes = changesOf(entry);
     const number = numbers.get(entry.objectId) ?? recorded(changes, "number");
-    const name = names.get(entry.objectId) ?? recorded(changes, entry.objectType === "choice" ? "label" : "name");
+    const name = names.get(entry.objectId) ?? recorded(changes, nameField[entry.objectType] ?? "name");
     const exists = numbers.has(entry.objectId) || names.has(entry.objectId);
     return {
       id: entry.id,
@@ -43,7 +45,8 @@ export async function toAuditDTOs(entries: AuditEntry[]): Promise<AuditDTO[]> {
       subject: {
         ...(typeof number === "number" ? { number } : {}),
         ...(typeof name === "string" ? { name } : {}),
-        gone: entry.objectType !== "choice" && !exists,
+        // Choices are only ever created or deleted, and the settings are never removed.
+        gone: entry.objectType !== "choice" && entry.objectType !== "settings" && !exists,
       },
     };
   });

@@ -23,6 +23,8 @@ export const INDEXES: IndexSpec[] = [
   spec("Choice", ["kind", "label"], true),
   spec("Season", ["name"], true),
   spec("Season", ["startsOn"], true),
+  spec("AccountLink", ["accountId"], true),
+  spec("AccountLink", ["memberId"], false),
   spec("AuditEntry", ["at"], false),
   spec("AuditEntry", ["objectType", "objectId"], false),
 ];

@@ -11,15 +11,18 @@ import type { ActionFailure, ActionResult } from "@/lib/action-result";
 export function useActionMessages() {
   const t = useTranslations("Errors");
 
+  const fieldMessage = useCallback((code: string) => (t.has(`fields.${code}`) ? t(`fields.${code}`) : t("fields.invalid")), [t]);
+
   const message = useCallback((failure: ActionFailure) => {
+    // Without a form to show field errors on, the field's own hint says more than "some values are wrong".
+    const field = failure.code === "invalid_request" ? failure.fields?.[0] : undefined;
+    if (field && t.has(`fields.${field.code}`)) return fieldMessage(field.code);
     if (failure.code === "blocked_by_dependency" && failure.blockers) {
       const list = failure.blockers.map((b) => t(`blockers.${b.objectType}`, { count: b.count })).join(t("listSeparator"));
       return t("blocked_by_dependency", { list });
     }
     return t.has(`codes.${failure.code}`) ? t(`codes.${failure.code}`) : t("codes.internal_error");
-  }, [t]);
-
-  const fieldMessage = useCallback((code: string) => (t.has(`fields.${code}`) ? t(`fields.${code}`) : t("fields.invalid")), [t]);
+  }, [t, fieldMessage]);
 
   return { message, fieldMessage };
 }

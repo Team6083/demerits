@@ -3,23 +3,30 @@
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 
-import { type ActionResult, fail } from "@/lib/action-result";
+import { type ActionFailure, type ActionResult, fail } from "@/lib/action-result";
 import { getTimeZone } from "@/lib/config";
 import * as records from "@/lib/data/records";
 import { logger } from "@/lib/logger";
-import { requireAdminActor } from "@/lib/session";
+import { requireAccountActor, requireAdminActor } from "@/lib/session";
 import {
-  parseChoiceInput, parseMemberInput, parseNewViolationsInput, parsePenaltyInput, parseSeasonInput, parseViolationInput,
+  parseChoiceInput, parseMemberInput, parseNewViolationsInput, parsePenaltyInput, parseSeasonInput, parseSettingsInput,
+  parseViolationInput,
 } from "@/lib/validation";
 
 type Input = Record<string, unknown>;
 
-/** Checks the caller is an admin, runs the change, refreshes every page, and never leaks internal errors. */
-async function adminAction<T>(name: string, run: (actor: string) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+type Account = { accountId: string; accountName: string; actor: string };
+
+/** Runs a change after `check` allows it, refreshes every page, and never leaks internal errors. */
+async function guarded<T, A extends { actor: string }>(
+  name: string,
+  check: () => Promise<A | ActionFailure>,
+  run: (caller: A) => Promise<ActionResult<T>>,
+): Promise<ActionResult<T>> {
   try {
-    const actor = await requireAdminActor();
-    if ("ok" in actor) return actor;
-    const result = await run(actor.actor);
+    const caller = await check();
+    if ("ok" in caller) return caller;
+    const result = await run(caller);
     if (result.ok) revalidatePath("/", "layout");
     else logger.info({ action: name, code: result.code }, "action refused");
     return result;
@@ -29,6 +36,16 @@ async function adminAction<T>(name: string, run: (actor: string) => Promise<Acti
     logger.error({ action: name, err: error instanceof Error ? error.name : "unknown", code: typeof code === "string" ? code : undefined }, "action failed");
     return fail("internal_error");
   }
+}
+
+/** For changes only admins may make. */
+function adminAction<T>(name: string, run: (actor: string) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+  return guarded(name, requireAdminActor, (caller) => run(caller.actor));
+}
+
+/** For what any team member may do about their own account. */
+function accountAction<T>(name: string, run: (account: Account) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+  return guarded(name, requireAccountActor, run);
 }
 
 function isVersion(value: unknown): value is number {
@@ -161,4 +178,38 @@ export async function updateSeasonAction(id: string, version: number, input: Inp
 
 export async function deleteSeasonAction(id: string, version: number) {
   return adminAction("deleteSeason", async (actor) => (!isId(id) ? fail("not_found") : isVersion(version) ? records.deleteSeason(id, version, actor) : badVersion()));
+}
+
+// ---- Account links ----
+
+/** The signed-in member says which member on the list they are; an admin approves it. */
+export async function claimMemberAction(memberId: string) {
+  return accountAction("claimMember", async ({ accountId, accountName, actor }) => {
+    if (!isId(memberId)) return fail("invalid_request", { fields: [{ field: "memberId", code: memberId ? "invalid" : "required" }] });
+    return records.claimMember({ accountId, accountName }, memberId, actor);
+  });
+}
+
+export async function cancelClaimAction() {
+  return accountAction("cancelClaim", async ({ accountId, actor }) => records.cancelClaim(accountId, actor));
+}
+
+export async function approveLinkAction(id: string, version: number) {
+  return adminAction("approveLink", async (actor) => (!isId(id) ? fail("not_found") : isVersion(version) ? records.approveLink(id, version, actor) : badVersion()));
+}
+
+export async function deleteLinkAction(id: string, version: number) {
+  return adminAction("deleteLink", async (actor) => (!isId(id) ? fail("not_found") : isVersion(version) ? records.deleteLink(id, version, actor) : badVersion()));
+}
+
+// ---- Settings ----
+
+export async function updateSettingsAction(version: number, input: Input) {
+  return adminAction("updateSettings", async (actor) => {
+    // 0 means the settings were still the defaults.
+    if (!Number.isInteger(version) || version < 0) return badVersion();
+    const parsed = parseSettingsInput(input);
+    if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
+    return records.updateSettings(version, parsed.value, actor);
+  });
 }

@@ -5,16 +5,20 @@ import type { Prisma } from "@/generated/prisma";
 import { type ActionResult, fail, ok } from "../action-result";
 import { diffChanges } from "../audit";
 import prisma from "../prisma";
-import type { ChoiceKind, MemberInput, NewViolationsInput, PenaltyInput, SeasonInput, ViolationInput } from "../validation";
+import { DEFAULT_SETTINGS } from "../reminders";
+import type { ChoiceKind, MemberInput, NewViolationsInput, PenaltyInput, SeasonInput, SettingsInput, ViolationInput } from "../validation";
 
 const MEMBER_FIELDS = ["name", "position", "group", "note", "active"] as const;
 const VIOLATION_FIELDS = ["occurredAt", "memberId", "reason", "points", "note"] as const;
 const PENALTY_FIELDS = ["scheduledOn", "memberId", "supervisorId", "task", "points", "completed", "note"] as const;
 const SEASON_FIELDS = ["name", "startsOn"] as const;
+const LINK_FIELDS = ["memberId", "accountName", "approved"] as const;
+const SETTINGS_FIELDS = ["warnPoints", "alertPoints", "dueSoonDays"] as const;
+const SETTINGS_ID = "app";
 // Created and deleted records also note their number in the audit log, so the entry still says which one it was.
 const NUMBERED = ["number"] as const;
 
-export const OBJECT_TYPES = ["violation", "penalty", "member", "choice", "season"] as const;
+export const OBJECT_TYPES = ["violation", "penalty", "member", "choice", "season", "link", "settings"] as const;
 export type ObjectType = (typeof OBJECT_TYPES)[number];
 
 async function audit(
@@ -69,6 +73,44 @@ export async function listAudit(options: { page: number; pageSize: number; objec
     prisma.auditEntry.count({ where }),
   ]);
   return { entries, total };
+}
+
+/** Penalties not yet marked done, from every season: an overdue one still needs doing after its season ends. */
+export function listOpenPenalties(where: Prisma.PenaltyWhereInput = {}) {
+  return prisma.penalty.findMany({ where: { ...where, completed: false }, orderBy: [{ scheduledOn: "asc" }, { number: "asc" }] });
+}
+
+/**
+ * Violations and penalties added since `since`, by id. Read from the audit log, so records brought in by the
+ * spreadsheet import (actor `import:…`) do not count as new.
+ */
+export async function listRecentlyAdded(since: Date): Promise<Set<string>> {
+  const entries = await prisma.auditEntry.findMany({
+    where: { action: "create", objectType: { in: ["violation", "penalty"] }, at: { gte: since }, NOT: { actor: { startsWith: "import:" } } },
+    select: { objectId: true },
+  });
+  return new Set(entries.map((e) => e.objectId));
+}
+
+export function getLinkForAccount(accountId: string) {
+  return prisma.accountLink.findUnique({ where: { accountId } });
+}
+
+/** Waiting requests first, then the approved links, newest first in each. */
+export function listLinks() {
+  return prisma.accountLink.findMany({ orderBy: [{ approved: "asc" }, { createdAt: "desc" }] });
+}
+
+export function countPendingLinks() {
+  return prisma.accountLink.count({ where: { approved: false } });
+}
+
+/** The reminder settings, or the defaults (version 0) until an admin saves them. */
+export async function getSettings() {
+  const saved = await prisma.settings.findUnique({ where: { id: SETTINGS_ID } });
+  if (!saved) return { version: 0, ...DEFAULT_SETTINGS };
+  const { version, warnPoints, alertPoints, dueSoonDays } = saved;
+  return { version, warnPoints, alertPoints, dueSoonDays };
 }
 
 export async function listChoices() {
@@ -162,10 +204,16 @@ export async function deleteMember(id: string, version: number, actor: string): 
   ].filter((b) => b.count > 0);
   if (blockers.length > 0) return fail("blocked_by_dependency", { blockers });
 
+  const links = await prisma.accountLink.findMany({ where: { memberId: id } });
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.member.deleteMany({ where: { id, version } });
     if (count === 0) return fail("version_conflict");
     await audit(tx, { actor, action: "delete", objectType: "member", objectId: id, changes: diffChanges(before, null, MEMBER_FIELDS) });
+    // Accounts that said they were this member no longer point anywhere.
+    for (const link of links) {
+      await tx.accountLink.delete({ where: { id: link.id } });
+      await audit(tx, { actor, action: "delete", objectType: "link", objectId: link.id, changes: diffChanges(link, null, LINK_FIELDS) });
+    }
     return ok();
   });
 }
@@ -343,6 +391,86 @@ export async function deleteSeason(id: string, version: number, actor: string): 
     const { count } = await tx.season.deleteMany({ where: { id, version } });
     if (count === 0) return fail("version_conflict");
     await audit(tx, { actor, action: "delete", objectType: "season", objectId: id, changes: diffChanges(before, null, SEASON_FIELDS) });
+    return ok();
+  });
+}
+
+// ---- Account links ----
+
+/** A member already taken by another approved account, as a field error. */
+async function memberTaken(memberId: string, exceptLinkId?: string) {
+  const taken = await prisma.accountLink.findFirst({ where: { memberId, approved: true, ...(exceptLinkId ? { NOT: { id: exceptLinkId } } : {}) } });
+  return taken ? [{ field: "memberId", code: "taken" }] : [];
+}
+
+/** A signed-in account says which member it is. It waits for an admin to approve it. */
+export async function claimMember(
+  account: { accountId: string; accountName: string },
+  memberId: string,
+  actor: string,
+): Promise<ActionResult> {
+  if (await prisma.accountLink.findUnique({ where: { accountId: account.accountId } })) {
+    return fail("invalid_request", { fields: [{ field: "account", code: "duplicate" }] });
+  }
+  const fields = [...await checkMembers([memberId], ["memberId"])];
+  if (fields.length === 0) fields.push(...await memberTaken(memberId));
+  if (fields.length > 0) return fail("invalid_request", { fields });
+
+  const data = { ...account, memberId, approved: false };
+  return prisma.$transaction(async (tx) => {
+    const link = await tx.accountLink.create({ data });
+    await audit(tx, { actor, action: "create", objectType: "link", objectId: link.id, changes: diffChanges(null, data, LINK_FIELDS) });
+    return ok();
+  });
+}
+
+/** Withdraws the account's own request while it still waits for approval. */
+export async function cancelClaim(accountId: string, actor: string): Promise<ActionResult> {
+  const before = await prisma.accountLink.findUnique({ where: { accountId } });
+  if (!before || before.approved) return fail("not_found");
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.accountLink.deleteMany({ where: { id: before.id, version: before.version } });
+    if (count === 0) return fail("version_conflict");
+    await audit(tx, { actor, action: "delete", objectType: "link", objectId: before.id, changes: diffChanges(before, null, LINK_FIELDS) });
+    return ok();
+  });
+}
+
+export async function approveLink(id: string, version: number, actor: string): Promise<ActionResult> {
+  const before = await prisma.accountLink.findUnique({ where: { id } });
+  const fields = before ? await memberTaken(before.memberId, id) : [];
+  if (fields.length > 0) return fail("invalid_request", { fields });
+  return updateVersioned("link", before, version, { ...before, approved: true }, ["approved"], actor, (tx) =>
+    tx.accountLink.updateMany({ where: { id, version }, data: { approved: true, version: { increment: 1 } } }));
+}
+
+/** Turns down a request, or undoes an approved link. The account can then ask again. */
+export async function deleteLink(id: string, version: number, actor: string): Promise<ActionResult> {
+  const before = await prisma.accountLink.findUnique({ where: { id } });
+  if (!before) return fail("not_found");
+  if (before.version !== version) return fail("version_conflict");
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.accountLink.deleteMany({ where: { id, version } });
+    if (count === 0) return fail("version_conflict");
+    await audit(tx, { actor, action: "delete", objectType: "link", objectId: id, changes: diffChanges(before, null, LINK_FIELDS) });
+    return ok();
+  });
+}
+
+// ---- Settings ----
+
+/** Saves the reminder settings; version 0 means they were still the defaults. */
+export async function updateSettings(version: number, input: SettingsInput, actor: string): Promise<ActionResult> {
+  const saved = await prisma.settings.findUnique({ where: { id: SETTINGS_ID } });
+  if (saved) {
+    return updateVersioned("settings", saved, version, input, SETTINGS_FIELDS, actor, (tx) =>
+      tx.settings.updateMany({ where: { id: SETTINGS_ID, version }, data: { ...input, version: { increment: 1 } } }));
+  }
+  if (version !== 0) return fail("version_conflict");
+  const changes = diffChanges(DEFAULT_SETTINGS, input, SETTINGS_FIELDS);
+  return prisma.$transaction(async (tx) => {
+    await tx.settings.create({ data: { id: SETTINGS_ID, ...input } });
+    await audit(tx, { actor, action: "update", objectType: "settings", objectId: SETTINGS_ID, changes });
     return ok();
   });
 }

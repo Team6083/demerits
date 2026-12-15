@@ -84,6 +84,36 @@ model Season {
   startsOn DateTime @unique
 }
 
+// A sign-in account saying which member it belongs to. It counts once an admin approves it.
+model AccountLink {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  version   Int      @default(1)
+
+  // The account's subject (its stable id) at the identity provider.
+  accountId   String  @unique
+  // The account's display name when it asked, so admins can tell who it is.
+  accountName String
+  memberId    String  @db.ObjectId
+  approved    Boolean @default(false)
+
+  @@index([memberId])
+}
+
+// Settings an admin can change; a single document with the id "app". Defaults apply until it exists.
+model Settings {
+  id        String   @id @map("_id")
+  updatedAt DateTime @updatedAt
+  version   Int      @default(1)
+
+  // Season violation points at which a member is warned, and alerted.
+  warnPoints  Int
+  alertPoints Int
+  // How many days ahead a penalty counts as coming up.
+  dueSoonDays Int
+}
+
 // Values offered in the violation reason and penalty task pickers.
 model Choice {
   id        String @id @default(auto()) @map("_id") @db.ObjectId

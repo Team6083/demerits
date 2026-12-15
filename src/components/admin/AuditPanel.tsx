@@ -11,11 +11,11 @@ import { LuHistory } from "react-icons/lu";
 import { useDates } from "@/components/common/format";
 import type { AuditChange, AuditDTO } from "@/lib/data/dto";
 
-const OBJECT_TYPES = ["violation", "penalty", "member", "choice", "season"] as const;
+const OBJECT_TYPES = ["violation", "penalty", "member", "choice", "season", "link", "settings"] as const;
 const DATE_TIME_FIELDS = new Set(["occurredAt"]);
 const DATE_FIELDS = new Set(["scheduledOn", "startsOn"]);
 const MEMBER_FIELDS = new Set(["memberId", "supervisorId"]);
-const BOOLEAN_FIELDS = new Set(["completed", "active"]);
+const BOOLEAN_FIELDS = new Set(["completed", "active", "approved"]);
 const ACTION_COLORS: Record<string, string> = { create: "green", update: "blue", delete: "red" };
 
 export default function AuditPanel(props: {

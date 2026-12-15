@@ -31,3 +31,17 @@ export async function requireAdminActor(): Promise<{ actor: string } | ActionFai
   if (!session.user.isAdmin) return fail("forbidden");
   return { actor: session.user.email ?? session.user.id ?? "unknown" };
 }
+
+/**
+ * For actions any team member may take about their own account. Returns the account (its stable id and display
+ * name) and the actor recorded in the audit log, or the failure to return.
+ */
+export async function requireAccountActor(): Promise<{ accountId: string; accountName: string; actor: string } | ActionFailure> {
+  const session = await auth();
+  if (!session?.user) return fail("unauthenticated");
+  if (!session.user.allowed) return fail("missing_role");
+  const accountId = session.user.id;
+  if (!accountId) return fail("unauthenticated");
+  const accountName = session.user.name ?? session.user.email ?? accountId;
+  return { accountId, accountName, actor: session.user.email ?? accountId };
+}

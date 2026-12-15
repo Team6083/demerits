@@ -4,7 +4,7 @@ import NextLink from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { Button, Field, Input, Link, NativeSelect, SimpleGrid, Stack, Text } from "@chakra-ui/react";
+import { Badge, Button, Field, HStack, Input, Link, NativeSelect, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { type DataColumn, type DataSort, DataTable, EmptyState, FilterBar } from "@team6083/ui";
 import { LuGavel, LuPencil, LuPlus, LuTrash2 } from "react-icons/lu";
 
@@ -23,8 +23,10 @@ export default function ViolationsPanel(props: {
   isAdmin: boolean;
   /** On a member's page: only their records, no member column or filter. */
   fixedMemberId?: string;
+  /** Records added lately, marked as new. */
+  newIds?: string[];
 }) {
-  const { rows, members, reasons, timeZone, isAdmin, fixedMemberId } = props;
+  const { rows, members, reasons, timeZone, isAdmin, fixedMemberId, newIds = [] } = props;
   const t = useTranslations("Violations");
   const tc = useTranslations("Common");
   const dates = useDates();
@@ -59,7 +61,12 @@ export default function ViolationsPanel(props: {
 
   const columns: DataColumn<ViolationDTO>[] = [
     { key: "number", header: t("fields.number"), cell: (r) => r.number, sortValue: (r) => r.number, numeric: true, width: "5rem", priority: "secondary" },
-    { key: "occurredAt", header: t("fields.occurredAt"), cell: (r) => dates.dateTime(r.occurredAt), sortValue: (r) => r.occurredAt },
+    {
+      key: "occurredAt",
+      header: t("fields.occurredAt"),
+      cell: (r) => <HStack gap={2}>{dates.dateTime(r.occurredAt)}{newIds.includes(r.id) && <Badge colorPalette="blue" size="xs">{tc("new")}</Badge>}</HStack>,
+      sortValue: (r) => r.occurredAt,
+    },
     ...(fixedMemberId ? [] : [{
       key: "member",
       header: t("fields.member"),

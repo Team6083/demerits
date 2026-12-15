@@ -4,7 +4,7 @@ import NextLink from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { Badge, Button, Field, Input, Link, NativeSelect, SimpleGrid, Stack, Text } from "@chakra-ui/react";
+import { Badge, Button, Field, HStack, Input, Link, NativeSelect, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { type DataColumn, type DataSort, DataTable, EmptyState, FilterBar } from "@team6083/ui";
 import { LuCircleCheck, LuListChecks, LuPencil, LuPlus, LuRotateCcw, LuTrash2 } from "react-icons/lu";
 
@@ -13,10 +13,24 @@ import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { useRunAction } from "@/components/common/feedback";
 import { matchesSearch, useDates } from "@/components/common/format";
 import type { ChoiceDTO, MemberDTO, PenaltyDTO } from "@/lib/data/dto";
+import type { DueInfo } from "@/lib/reminders";
 import { toLocalDate } from "@/lib/zoned-time";
 import { PenaltyDialog } from "./dialogs";
 
-type Status = "" | "scheduled" | "completed";
+export type PenaltyStatus = "" | "scheduled" | "completed" | "overdue" | "upcoming";
+type Status = PenaltyStatus;
+
+/** A penalty's status: done, or for one still to do, whether it is overdue or coming up. */
+export function DueBadge({ completed, due }: { completed: boolean; due?: DueInfo }) {
+  const t = useTranslations("Penalties");
+  if (completed) return <Badge colorPalette="green">{t("status.completed")}</Badge>;
+  switch (due?.state) {
+    case "overdue": return <Badge colorPalette="red">{t("due.overdue", { days: -due.days })}</Badge>;
+    case "today": return <Badge colorPalette="orange" variant="solid">{t("due.today")}</Badge>;
+    case "soon": return <Badge colorPalette="yellow">{t("due.soon", { days: due.days })}</Badge>;
+    default: return <Badge colorPalette="orange">{t("status.scheduled")}</Badge>;
+  }
+}
 
 export default function PenaltiesPanel(props: {
   rows: PenaltyDTO[];
@@ -25,8 +39,13 @@ export default function PenaltiesPanel(props: {
   timeZone: string;
   isAdmin: boolean;
   fixedMemberId?: string;
+  /** Records added lately, marked as new. */
+  newIds?: string[];
+  /** Where each penalty stands today, by id. */
+  due?: Record<string, DueInfo>;
+  initialStatus?: PenaltyStatus;
 }) {
-  const { rows, members, tasks, timeZone, isAdmin, fixedMemberId } = props;
+  const { rows, members, tasks, timeZone, isAdmin, fixedMemberId, newIds = [], due = {}, initialStatus = "" } = props;
   const t = useTranslations("Penalties");
   const tc = useTranslations("Common");
   const dates = useDates();
@@ -38,7 +57,7 @@ export default function PenaltiesPanel(props: {
   const [search, setSearch] = useState("");
   const [memberId, setMemberId] = useState("");
   const [task, setTask] = useState("");
-  const [status, setStatus] = useState<Status>("");
+  const [status, setStatus] = useState<Status>(initialStatus);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [sort, setSort] = useState<DataSort["by"]>({ key: "scheduledOn", direction: "desc" });
@@ -55,7 +74,7 @@ export default function PenaltiesPanel(props: {
     return matchesSearch(search, nameOf(row.memberId), nameOf(row.supervisorId), row.task, row.note, String(row.number))
       && (!memberId || row.memberId === memberId)
       && (!task || row.task === task)
-      && (!status || (status === "completed") === row.completed)
+      && matchesStatus(status, row, due[row.id])
       && (!from || day >= from)
       && (!to || day <= to);
   });
@@ -63,7 +82,12 @@ export default function PenaltiesPanel(props: {
 
   const columns: DataColumn<PenaltyDTO>[] = [
     { key: "number", header: t("fields.number"), cell: (r) => r.number, sortValue: (r) => r.number, numeric: true, width: "5rem", priority: "secondary" },
-    { key: "scheduledOn", header: t("fields.scheduledOn"), cell: (r) => dates.date(r.scheduledOn), sortValue: (r) => r.scheduledOn },
+    {
+      key: "scheduledOn",
+      header: t("fields.scheduledOn"),
+      cell: (r) => <HStack gap={2}>{dates.date(r.scheduledOn)}{newIds.includes(r.id) && <Badge colorPalette="blue" size="xs">{tc("new")}</Badge>}</HStack>,
+      sortValue: (r) => r.scheduledOn,
+    },
     ...(fixedMemberId ? [] : [{
       key: "member",
       header: t("fields.member"),
@@ -76,9 +100,7 @@ export default function PenaltiesPanel(props: {
     {
       key: "status",
       header: t("fields.status"),
-      cell: (r) => r.completed
-        ? <Badge colorPalette="green">{t("status.completed")}</Badge>
-        : <Badge colorPalette="orange">{t("status.scheduled")}</Badge>,
+      cell: (r) => <DueBadge completed={r.completed} due={due[r.id]} />,
       sortValue: (r) => (r.completed ? 1 : 0),
     },
     { key: "supervisor", header: t("fields.supervisor"), cell: (r) => nameOf(r.supervisorId), priority: "secondary" },
@@ -112,6 +134,8 @@ export default function PenaltiesPanel(props: {
               <NativeSelect.Field value={status} onChange={(e) => { setStatus(e.target.value as Status); setPage(1); }}>
                 <option value="">{tc("all")}</option>
                 <option value="scheduled">{t("status.scheduled")}</option>
+                <option value="overdue">{t("status.overdue")}</option>
+                <option value="upcoming">{t("status.upcoming")}</option>
                 <option value="completed">{t("status.completed")}</option>
               </NativeSelect.Field>
               <NativeSelect.Indicator />
@@ -191,4 +215,14 @@ export default function PenaltiesPanel(props: {
       )}
     </Stack>
   );
+}
+
+function matchesStatus(status: Status, row: PenaltyDTO, due: DueInfo | undefined): boolean {
+  switch (status) {
+    case "": return true;
+    case "completed": return row.completed;
+    case "scheduled": return !row.completed;
+    case "overdue": return !row.completed && due?.state === "overdue";
+    case "upcoming": return !row.completed && (due?.state === "today" || due?.state === "soon");
+  }
 }

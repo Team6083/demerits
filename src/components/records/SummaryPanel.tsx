@@ -9,6 +9,7 @@ import { type DataColumn, type DataSort, DataTable, EmptyState, FilterBar } from
 import { LuUsers } from "react-icons/lu";
 
 import { matchesSearch } from "@/components/common/format";
+import { pointLevel, type ReminderSettings } from "@/lib/reminders";
 import type { MemberSummary } from "@/lib/summary";
 import { totalsOf } from "@/lib/summary";
 
@@ -18,13 +19,21 @@ export function OutstandingBadge({ points }: { points: number }) {
   return <Badge colorPalette={points > 0 ? "red" : "gray"} variant="subtle">{points}</Badge>;
 }
 
-export default function SummaryPanel({ rows }: { rows: MemberSummary[] }) {
+/** Season violation points, yellow from the warning threshold and red from the alert threshold. */
+export function PointsBadge({ points, settings }: { points: number; settings: ReminderSettings }) {
+  const level = pointLevel(points, settings);
+  if (level === "ok") return <>{points}</>;
+  return <Badge colorPalette={level === "alert" ? "red" : "yellow"} variant={level === "alert" ? "solid" : "subtle"}>{points}</Badge>;
+}
+
+export default function SummaryPanel({ rows, settings }: { rows: MemberSummary[]; settings: ReminderSettings }) {
   const t = useTranslations("Overview");
   const tc = useTranslations("Common");
 
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("");
   const [owingOnly, setOwingOnly] = useState(false);
+  const [warnedOnly, setWarnedOnly] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
   const [sort, setSort] = useState<DataSort["by"]>({ key: "outstanding", direction: "desc" });
 
@@ -34,9 +43,10 @@ export default function SummaryPanel({ rows }: { rows: MemberSummary[] }) {
     (showInactive || r.active)
     && matchesSearch(search, r.name, r.group, r.position)
     && (!group || r.group === group)
-    && (!owingOnly || r.outstandingPoints > 0));
+    && (!owingOnly || r.outstandingPoints > 0)
+    && (!warnedOnly || r.violationPoints >= settings.warnPoints));
   const totals = totalsOf(filtered);
-  const activeCount = [group, owingOnly, showInactive].filter(Boolean).length;
+  const activeCount = [group, owingOnly, warnedOnly, showInactive].filter(Boolean).length;
 
   const columns: DataColumn<MemberSummary>[] = [
     {
@@ -51,7 +61,7 @@ export default function SummaryPanel({ rows }: { rows: MemberSummary[] }) {
     },
     { key: "group", header: t("columns.group"), cell: (r) => r.group, sortValue: (r) => r.group },
     { key: "position", header: t("columns.position"), cell: (r) => r.position, sortValue: (r) => r.position, priority: "secondary" },
-    { key: "violations", header: t("columns.violationPoints"), cell: (r) => r.violationPoints, sortValue: (r) => r.violationPoints, numeric: true },
+    { key: "violations", header: t("columns.violationPoints"), cell: (r) => <PointsBadge points={r.violationPoints} settings={settings} />, sortValue: (r) => r.violationPoints, numeric: true },
     { key: "scheduled", header: t("columns.scheduled"), cell: (r) => r.scheduledPoints, sortValue: (r) => r.scheduledPoints, numeric: true },
     { key: "completed", header: t("columns.completed"), cell: (r) => r.completedPoints, sortValue: (r) => r.completedPoints, numeric: true },
     {
@@ -89,7 +99,7 @@ export default function SummaryPanel({ rows }: { rows: MemberSummary[] }) {
       <FilterBar
         search={{ value: search, onChange: setSearch, placeholder: t("searchPlaceholder") }}
         activeCount={activeCount}
-        onClear={() => { setGroup(""); setOwingOnly(false); setShowInactive(false); }}
+        onClear={() => { setGroup(""); setOwingOnly(false); setWarnedOnly(false); setShowInactive(false); }}
       >
         <Stack gap={3} minW="14rem">
           <Field.Root>
@@ -104,6 +114,9 @@ export default function SummaryPanel({ rows }: { rows: MemberSummary[] }) {
           </Field.Root>
           <Checkbox.Root checked={owingOnly} onCheckedChange={(e) => setOwingOnly(e.checked === true)}>
             <Checkbox.HiddenInput /><Checkbox.Control /><Checkbox.Label>{t("owingOnly")}</Checkbox.Label>
+          </Checkbox.Root>
+          <Checkbox.Root checked={warnedOnly} onCheckedChange={(e) => setWarnedOnly(e.checked === true)}>
+            <Checkbox.HiddenInput /><Checkbox.Control /><Checkbox.Label>{t("warnedOnly", { points: settings.warnPoints })}</Checkbox.Label>
           </Checkbox.Root>
           <Checkbox.Root checked={showInactive} onCheckedChange={(e) => setShowInactive(e.checked === true)}>
             <Checkbox.HiddenInput /><Checkbox.Control /><Checkbox.Label>{t("showInactive")}</Checkbox.Label>

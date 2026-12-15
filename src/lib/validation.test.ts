@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  MEMBERS_PER_BATCH, parseChoiceInput, parseMemberInput, parseNewViolationsInput, parsePenaltyInput, parseSeasonInput, parseViolationInput,
+  MEMBERS_PER_BATCH, parseChoiceInput, parseMemberInput, parseNewViolationsInput, parsePenaltyInput, parseSeasonInput, parseSettingsInput,
+  parseViolationInput,
 } from "./validation";
 
 const ID = "64b7f0c2a1b2c3d4e5f60718";
@@ -124,5 +125,26 @@ describe("parseSeasonInput", () => {
   it("requires both fields", () => {
     const result = parseSeasonInput({}, TZ);
     expect(!result.ok && result.fields.map((f) => f.field)).toEqual(["name", "startsOn"]);
+  });
+});
+
+describe("parseSettingsInput", () => {
+  it("accepts thresholds with the alert above the warning", () => {
+    expect(parseSettingsInput({ warnPoints: "3", alertPoints: "5", dueSoonDays: "0" }))
+      .toEqual({ ok: true, value: { warnPoints: 3, alertPoints: 5, dueSoonDays: 0 } });
+  });
+
+  it("refuses an alert threshold at or below the warning one", () => {
+    expect(parseSettingsInput({ warnPoints: 5, alertPoints: 5, dueSoonDays: 3 }))
+      .toEqual({ ok: false, fields: [{ field: "alertPoints", code: "out_of_range" }] });
+  });
+
+  it("checks each number's range", () => {
+    const result = parseSettingsInput({ warnPoints: 0, alertPoints: 5, dueSoonDays: 31 });
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.fields).toEqual([
+      { field: "warnPoints", code: "out_of_range" },
+      { field: "dueSoonDays", code: "out_of_range" },
+    ]);
   });
 });

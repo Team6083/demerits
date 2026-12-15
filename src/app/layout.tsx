@@ -4,7 +4,9 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import type { NavItem } from "@team6083/ui";
-import { LuCalendarRange, LuClipboardList, LuGavel, LuHistory, LuListChecks, LuSettings2, LuShieldCheck, LuUsers } from "react-icons/lu";
+import {
+  LuBellRing, LuCalendarRange, LuClipboardList, LuGavel, LuHistory, LuLink, LuListChecks, LuSettings2, LuShieldCheck, LuUserRound, LuUsers,
+} from "react-icons/lu";
 
 import { auth, signIn, signOutAndEndKeycloakSession } from "@/auth";
 import { getOrgName } from "@/lib/config";
@@ -42,6 +44,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
 
   const nav: NavItem[] = !user?.allowed ? [] : [
     { href: "/", label: t("nav.overview"), icon: <LuClipboardList /> },
+    { href: "/me", label: t("nav.me"), icon: <LuUserRound /> },
     { href: "/violations", label: t("nav.violations"), icon: <LuGavel /> },
     { href: "/penalties", label: t("nav.penalties"), icon: <LuListChecks /> },
     ...(user.isAdmin ? [{
@@ -49,8 +52,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       icon: <LuShieldCheck />,
       items: [
         { href: "/admin/members", label: t("nav.members"), icon: <LuUsers /> },
+        { href: "/admin/accounts", label: t("nav.accounts"), icon: <LuLink /> },
         { href: "/admin/choices", label: t("nav.choices"), icon: <LuSettings2 /> },
         { href: "/admin/seasons", label: t("nav.seasons"), icon: <LuCalendarRange /> },
+        { href: "/admin/settings", label: t("nav.settings"), icon: <LuBellRing /> },
         { href: "/admin/audit", label: t("nav.audit"), icon: <LuHistory /> },
       ],
     }] : []),

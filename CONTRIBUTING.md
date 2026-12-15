@@ -32,10 +32,13 @@ Every action that changes data:
 
 1. checks the admin role itself (`adminAction` in `src/app/actions.ts`),
 2. validates its input on the server (`src/lib/validation.ts`), returning field errors with the codes `required`,
-   `invalid`, `too_long`, `too_many`, `surrounding_whitespace`, `duplicate`, `not_found`, `unknown_field` or
-   `out_of_range`,
+   `invalid`, `too_long`, `too_many`, `surrounding_whitespace`, `duplicate`, `not_found`, `taken`, `unknown_field`
+   or `out_of_range`,
 3. sends the record's `version` and fails with `version_conflict` if someone changed it meanwhile,
 4. writes the change and its audit entry in one transaction (`src/lib/data/records.ts`).
+
+Actions a member takes about their own account (saying which member they are) check only that they may use the app
+(`accountAction`, `requireAccountActor`); everything else is admin-only.
 
 Deleting something other records still use fails with `blocked_by_dependency` and says what blocks it.
 

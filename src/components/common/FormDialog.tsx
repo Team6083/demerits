@@ -68,7 +68,9 @@ export default function FormDialog(props: {
         <Dialog.Backdrop />
         <Dialog.Positioner>
           <Dialog.Content asChild>
-            <form action={submit} noValidate>
+            {/* onSubmit rather than a form action: React resets a form after its action, which would wipe what was
+                typed when the server sends it back with errors. */}
+            <form noValidate onSubmit={(e) => { e.preventDefault(); submit(new FormData(e.currentTarget)); }}>
               <Dialog.Header>
                 <Dialog.Title>{title}</Dialog.Title>
               </Dialog.Header>

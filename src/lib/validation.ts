@@ -2,6 +2,7 @@
 // (required, invalid, too_long, too_many, out_of_range, duplicate, surrounding_whitespace, unknown_field).
 
 import type { FieldError } from "./action-result";
+import type { ReminderSettings } from "./reminders";
 import { parseLocalDateTime } from "./zoned-time";
 
 export const NAME_MAX = 50;
@@ -10,6 +11,8 @@ export const NOTE_MAX = 500;
 export const POINTS_MAX = 100;
 /** Most members one "add violation" can name at once. */
 export const MEMBERS_PER_BATCH = 100;
+/** Most days ahead a penalty can count as coming up. */
+export const DUE_SOON_MAX = 30;
 
 const ID = /^[0-9a-f]{24}$/;
 const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -85,6 +88,11 @@ class Checker {
   }
 
   points(field: string): number {
+    return this.int(field, 1, POINTS_MAX);
+  }
+
+  /** A whole number from `min` to `max`. */
+  int(field: string, min: number, max: number): number {
     const value = this.input[field];
     if (value === undefined || value === null || value === "") {
       this.error(field, "required");
@@ -92,7 +100,7 @@ class Checker {
     }
     const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
     if (!Number.isInteger(n)) this.error(field, "invalid");
-    else if (n < 1 || n > POINTS_MAX) this.error(field, "out_of_range");
+    else if (n < min || n > max) this.error(field, "out_of_range");
     return n;
   }
 
@@ -212,4 +220,20 @@ export function parseSeasonInput(input: Input, timeZone: string): Result<SeasonI
     name: c.text("name", { required: true, max: NAME_MAX }),
     startsOn: c.day("startsOn", timeZone),
   });
+}
+
+export type SettingsInput = ReminderSettings;
+
+/** Reminder settings: the alert threshold must be above the warning one. */
+export function parseSettingsInput(input: Input): Result<SettingsInput> {
+  const c = new Checker(input, ["warnPoints", "alertPoints", "dueSoonDays"]);
+  const value = {
+    warnPoints: c.int("warnPoints", 1, POINTS_MAX),
+    alertPoints: c.int("alertPoints", 1, POINTS_MAX),
+    dueSoonDays: c.int("dueSoonDays", 0, DUE_SOON_MAX),
+  };
+  if (!c.fields.some((f) => f.field === "warnPoints" || f.field === "alertPoints") && value.alertPoints <= value.warnPoints) {
+    c.fields.push({ field: "alertPoints", code: "out_of_range" });
+  }
+  return c.result(value);
 }
