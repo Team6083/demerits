@@ -14,6 +14,7 @@ function spec(collection: string, fields: string[], unique: boolean): IndexSpec 
 
 export const INDEXES: IndexSpec[] = [
   spec("Member", ["name"], true),
+  spec("Member", ["email"], false),
   spec("Violation", ["number"], true),
   spec("Violation", ["memberId"], false),
   spec("Violation", ["occurredAt"], false),

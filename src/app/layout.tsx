@@ -5,7 +5,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import type { NavItem } from "@team6083/ui";
 import {
-  LuBellRing, LuCalendarRange, LuClipboardList, LuGavel, LuHistory, LuLink, LuListChecks, LuSettings2, LuShieldCheck, LuUserRound, LuUsers,
+  LuBellRing, LuCalendarRange, LuClipboardList, LuGavel, LuHistory, LuListChecks, LuSettings2, LuShieldCheck, LuUserRound, LuUsers,
 } from "react-icons/lu";
 
 import { auth, signIn, signOutAndEndKeycloakSession } from "@/auth";
@@ -52,7 +52,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       icon: <LuShieldCheck />,
       items: [
         { href: "/admin/members", label: t("nav.members"), icon: <LuUsers /> },
-        { href: "/admin/accounts", label: t("nav.accounts"), icon: <LuLink /> },
         { href: "/admin/choices", label: t("nav.choices"), icon: <LuSettings2 /> },
         { href: "/admin/seasons", label: t("nav.seasons"), icon: <LuCalendarRange /> },
         { href: "/admin/settings", label: t("nav.settings"), icon: <LuBellRing /> },

@@ -13,7 +13,6 @@
       "seasons": "賽季",
       "audit": "修改紀錄",
       "me": "我的點數",
-      "accounts": "帳號對應",
       "settings": "提醒設定"
     }
   },
@@ -92,8 +91,7 @@
       "duplicate": "已經有了",
       "unknown_field": "不接受這個欄位",
       "inactive": "這位隊員已離隊，請重新選擇",
-      "too_many": "一次最多選 100 位",
-      "taken": "這位隊員已經對應到別的帳號了"
+      "too_many": "一次最多選 100 位"
     }
   },
   "Overview": {
@@ -120,7 +118,7 @@
       "scheduled": "已安排處罰的點數",
       "completed": "已完成處罰的點數"
     },
-    "warnedOnly": "只顯示本季達到 {points} 點的隊員"
+    "warnedOnly": "只顯示未安排點數達到 {points} 點的隊員"
   },
   "Violations": {
     "title": "違規紀錄",
@@ -218,8 +216,16 @@
       "group": "組別",
       "position": "職務",
       "status": "狀態",
-      "active": "在隊（可以新增紀錄）"
-    }
+      "active": "在隊（可以新增紀錄）",
+      "email": "Email",
+      "account": "登入帳號"
+    },
+    "emailHelp": "隊員在隊上帳號系統的 email。用這個 email 登入，系統就會自動認出他。只有幹部看得到。",
+    "linked": "已連結：{name}",
+    "notSignedIn": "還沒登入過",
+    "unlink": "解除帳號連結",
+    "unlinkTitle": "要解除帳號連結嗎？",
+    "unlinkMessage": "{name} 和帳號「{account}」的連結會被解除。之後用隊員資料上的 email 登入的帳號會重新連上。"
   },
   "Choices": {
     "title": "選項",
@@ -288,7 +294,7 @@
       "member": "隊員",
       "choice": "選項",
       "season": "賽季",
-      "link": "帳號對應",
+      "link": "帳號連結",
       "settings": "提醒設定"
     },
     "subjects": {
@@ -298,7 +304,7 @@
       "choice": "{hasName, select, yes {選項「{name}」} other {一個選項}}",
       "season": "{hasName, select, yes {{name} 賽季} other {一個賽季}}",
       "other": "其他資料",
-      "link": "{hasName, select, yes {帳號「{name}」的對應} other {一個帳號對應}}",
+      "link": "{hasName, select, yes {帳號「{name}」的連結} other {一個帳號連結}}",
       "settings": "提醒設定"
     },
     "kinds": {
@@ -327,73 +333,40 @@
       "approved": "已確認",
       "warnPoints": "提醒門檻",
       "alertPoints": "警告門檻",
-      "dueSoonDays": "提前提醒天數"
+      "dueSoonDays": "提前提醒天數",
+      "email": "Email"
     }
   },
   "Reminders": {
-    "alertTitle": "本季已經累計 {points} 點",
-    "alertDescription": "已經達到警告門檻（{threshold} 點），請盡快找幹部安排處罰，並注意不要再違規。",
-    "warnTitle": "本季已經累計 {points} 點",
-    "warnDescription": "已經達到提醒門檻（{threshold} 點）。再 {remaining} 點就會到警告門檻（{next} 點）。",
-    "okLine": "本季累計 {points} 點，再 {remaining} 點會到提醒門檻（{next} 點）。",
+    "alertTitle": "還有 {points} 點還沒安排處罰",
+    "alertDescription": "已經達到警告門檻（{threshold} 點），請盡快找幹部安排處罰。",
+    "warnTitle": "還有 {points} 點還沒安排處罰",
+    "warnDescription": "已經達到提醒門檻（{threshold} 點），再 {remaining} 點就會到警告門檻（{next} 點）。",
+    "okLine": "{points, plural, =0 {目前沒有還沒安排處罰的點數。} other {還有 # 點還沒安排處罰，再 {remaining} 點會到提醒門檻（{next} 點）。}}",
     "penalty": {
       "overdue": "第 {number} 號處罰「{task}」原定 {date}，已經過了 {days} 天還沒完成。",
       "today": "第 {number} 號處罰「{task}」就是今天（{date}）。",
       "soon": "第 {number} 號處罰「{task}」在 {days} 天後（{date}），記得要做。"
     },
     "recent": "最近 {days} 天有新紀錄：{violations} 筆違規、{penalties} 筆處罰。",
-    "claim": {
-      "title": "設定你是哪位隊員",
-      "description": "設定好之後，這裡會直接顯示你的點數、快到期的處罰和新紀錄。",
-      "button": "去設定",
-      "pending": "你已經說你是 {name}，正在等幹部確認。確認後這裡就會顯示你的點數。"
-    },
     "mine": "我的狀況：{name}",
     "myRecords": "看我的紀錄",
     "admin": {
-      "pendingLinks": "{count} 個帳號正在等你確認是哪位隊員。",
       "overdue": "{count} 筆處罰已經過了日期，還沒標記完成。",
       "upcoming": "{count} 筆處罰在 {days} 天內要做。",
-      "open": "查看"
-    }
-  },
-  "Claim": {
-    "title": "我的點數",
-    "description": "先告訴系統你是哪位隊員，之後就能直接看到自己的點數和處罰提醒。",
-    "intro": "請從名單選你自己。送出後要等幹部確認，確認前不會顯示你的點數。",
-    "label": "我是",
-    "help": "找不到自己的名字，或名字已經被別人選走，請找幹部處理。",
-    "noGroup": "未分組",
-    "submit": "送出",
-    "pending": "你已經說你是 {name}，正在等幹部確認。選錯了的話可以取消重選。",
-    "cancel": "取消，重新選擇",
-    "cancelled": "已取消，可以重新選擇"
-  },
-  "Accounts": {
-    "title": "帳號對應",
-    "description": "隊員登入後會自己選是名單上的哪一位，確認無誤後按「確認」，他才看得到自己的點數提醒。",
-    "columns": {
-      "account": "登入帳號",
-      "member": "隊員",
-      "status": "狀態",
-      "createdAt": "送出時間"
+      "open": "查看",
+      "withoutEmail": "{count} 位在隊隊員還沒填 email，登入後系統認不出他們。"
     },
-    "approved": "已確認",
-    "pending": "等待確認",
-    "emptyTitle": "還沒有人送出",
-    "emptyDescription": "隊員登入後到「我的點數」選自己的名字，就會出現在這裡。",
-    "approve": "確認",
-    "reject": "拒絕",
-    "unlink": "解除對應",
-    "approvedToast": "已確認是 {name}",
-    "rejectTitle": "要拒絕這個對應嗎？",
-    "rejectMessage": "帳號「{account}」說自己是 {name}，拒絕後他可以重新選擇。",
-    "unlinkTitle": "要解除這個對應嗎？",
-    "unlinkMessage": "帳號「{account}」和 {name} 的對應會被解除，他要重新選擇並等確認後才看得到自己的提醒。"
+    "unlinked": {
+      "title": "系統還認不出你是哪位隊員",
+      "no_email": "你的帳號沒有經過驗證的 email。請到隊上帳號系統確認 email 後，登出再重新登入。",
+      "not_listed": "你的帳號 email（{email}）不在隊員名單上。請幹部在隊員資料填上這個 email，之後重新整理頁面就會出現你的點數。",
+      "taken": "隊員名單上有你的 email，但那位隊員已經連到另一個帳號。請找幹部解除舊的連結。"
+    }
   },
   "Settings": {
     "title": "提醒設定",
-    "description": "設定點數到多少要提醒，以及處罰前幾天開始提醒。點數看的是本賽季累計的違規點數。",
+    "description": "設定未安排點數到多少要提醒，以及處罰前幾天開始提醒。未安排點數是本季違規點數扣掉已經安排或完成處罰的點數，也就是還沒消掉的點數。",
     "fields": {
       "warnPoints": "提醒門檻（黃色）",
       "alertPoints": "警告門檻（紅色）",
@@ -402,7 +375,7 @@
     "pointsValue": "{points} 點",
     "daysValue": "{days, plural, =0 {只在當天提醒} other {# 天}}",
     "editTitle": "編輯提醒設定",
-    "warnHelp": "本季累計到這個點數會用黃色提醒",
+    "warnHelp": "未安排點數到這個數字會用黃色提醒",
     "alertHelp": "要比提醒門檻大，到這個點數會用紅色警告",
     "alertError": "要介於 1 到 100，而且比提醒門檻大",
     "dueSoonHelp": "0 表示只在處罰當天提醒",

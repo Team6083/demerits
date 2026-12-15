@@ -12,8 +12,15 @@ describe("parseMemberInput", () => {
   it("accepts a minimal member and defaults to active", () => {
     expect(parseMemberInput({ name: "Alex" })).toEqual({
       ok: true,
-      value: { name: "Alex", position: null, group: null, note: null, active: true },
+      value: { name: "Alex", position: null, group: null, note: null, active: true, email: null },
     });
+  });
+
+  it("keeps an email in lower case and refuses one that is not an address", () => {
+    expect(parseMemberInput({ name: "Alex", email: "Alex@Example.TEST" }))
+      .toMatchObject({ ok: true, value: { email: "alex@example.test" } });
+    expect(parseMemberInput({ name: "Alex", email: "alex" })).toEqual({ ok: false, fields: [{ field: "email", code: "invalid" }] });
+    expect(parseMemberInput({ name: "Alex", email: " a@b.test" })).toEqual({ ok: false, fields: [{ field: "email", code: "surrounding_whitespace" }] });
   });
 
   it("rejects surrounding whitespace instead of trimming", () => {

@@ -6,19 +6,22 @@ import { TitleBar } from "@team6083/ui";
 import MembersAdminPanel from "@/components/admin/MembersAdminPanel";
 import { pageViewer } from "@/components/common/PageGate";
 import { toMemberDTO } from "@/lib/data/dto";
-import { listMembers } from "@/lib/data/records";
+import { listLinks, listMembers } from "@/lib/data/records";
 
 export default async function MembersAdminPage() {
   const gate = await pageViewer({ admin: true });
   if ("page" in gate) return gate.page;
 
   const t = await getTranslations("Members");
-  const members = (await listMembers()).map(toMemberDTO);
+  const [list, links] = await Promise.all([listMembers(), listLinks()]);
+  const linkedAs = new Map(links.map((l) => [l.memberId, l.accountName]));
+  const accounts = Object.fromEntries(list.map((m) => [m.id, { email: m.email ?? null, linkedAs: linkedAs.get(m.id) ?? null }]));
+  const members = list.map(toMemberDTO);
 
   return (
     <Stack gap={6}>
       <TitleBar title={t("title")} description={t("description")} />
-      <MembersAdminPanel members={members} />
+      <MembersAdminPanel members={members} accounts={accounts} />
     </Stack>
   );
 }

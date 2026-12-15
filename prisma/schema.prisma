@@ -23,10 +23,16 @@ model Member {
   note     String?
   // Inactive members stay in history but are hidden from pickers.
   active   Boolean @default(true)
+  // Their email in the team's sign-in system, lower case. The first sign-in with this verified email links the
+  // account to the member. Only admins see it. Unique, checked by the app (a unique index would count every
+  // member without one as a duplicate).
+  email    String?
 
   violations          Violation[]
   penalties           Penalty[]   @relation("PenaltyMember")
   supervisedPenalties Penalty[]   @relation("PenaltySupervisor")
+
+  @@index([email])
 }
 
 // One rule violation that adds points to a member.
@@ -84,7 +90,8 @@ model Season {
   startsOn DateTime @unique
 }
 
-// A sign-in account saying which member it belongs to. It counts once an admin approves it.
+// Which member a sign-in account is. Made at the account's first sign-in whose verified email matches a member's
+// email; from then on the account itself is matched, so a later change of email keeps the link.
 model AccountLink {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
   createdAt DateTime @default(now())
@@ -93,10 +100,10 @@ model AccountLink {
 
   // The account's subject (its stable id) at the identity provider.
   accountId   String  @unique
-  // The account's display name when it asked, so admins can tell who it is.
+  // The account's display name and email when it was linked, so admins can tell who it is.
   accountName String
+  email       String
   memberId    String  @db.ObjectId
-  approved    Boolean @default(false)
 
   @@index([memberId])
 }
@@ -107,7 +114,7 @@ model Settings {
   updatedAt DateTime @updatedAt
   version   Int      @default(1)
 
-  // Season violation points at which a member is warned, and alerted.
+  // Outstanding points (not yet covered by a penalty) at which a member is warned, and alerted.
   warnPoints  Int
   alertPoints Int
   // How many days ahead a penalty counts as coming up.

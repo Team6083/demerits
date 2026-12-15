@@ -13,7 +13,6 @@
       "seasons": "Seasons",
       "audit": "Change log",
       "me": "My points",
-      "accounts": "Accounts",
       "settings": "Reminders"
     }
   },
@@ -92,8 +91,7 @@
       "duplicate": "Already exists",
       "unknown_field": "Not accepted",
       "inactive": "This member is inactive; pick another",
-      "too_many": "Pick at most 100 at a time",
-      "taken": "This member is already linked to another account"
+      "too_many": "Pick at most 100 at a time"
     }
   },
   "Overview": {
@@ -120,7 +118,7 @@
       "scheduled": "Scheduled penalty points",
       "completed": "Completed penalty points"
     },
-    "warnedOnly": "Only members with {points} or more points this season"
+    "warnedOnly": "Only members with {points} or more outstanding points"
   },
   "Violations": {
     "title": "Violations",
@@ -218,8 +216,16 @@
       "group": "Group",
       "position": "Position",
       "status": "Status",
-      "active": "Active (can receive new records)"
-    }
+      "active": "Active (can receive new records)",
+      "email": "Email",
+      "account": "Sign-in account"
+    },
+    "emailHelp": "Their email in the team's sign-in system. Signing in with it links the account to this member. Only admins see it.",
+    "linked": "Linked: {name}",
+    "notSignedIn": "Not signed in yet",
+    "unlink": "Unlink account",
+    "unlinkTitle": "Unlink this account?",
+    "unlinkMessage": "{name} will no longer be linked to account \"{account}\". The next account to sign in with the member's email is linked instead."
   },
   "Choices": {
     "title": "Lists",
@@ -327,73 +333,40 @@
       "approved": "Approved",
       "warnPoints": "Warning threshold",
       "alertPoints": "Alert threshold",
-      "dueSoonDays": "Days of notice"
+      "dueSoonDays": "Days of notice",
+      "email": "Email"
     }
   },
   "Reminders": {
-    "alertTitle": "{points} points this season",
-    "alertDescription": "That reaches the alert threshold ({threshold} points). Ask an officer to schedule a penalty soon, and take care not to add more.",
-    "warnTitle": "{points} points this season",
+    "alertTitle": "{points} outstanding points",
+    "alertDescription": "That reaches the alert threshold ({threshold} points). Ask an officer to schedule a penalty soon.",
+    "warnTitle": "{points} outstanding points",
     "warnDescription": "That reaches the warning threshold ({threshold} points). {remaining, plural, one {# more point} other {# more points}} reaches the alert threshold ({next} points).",
-    "okLine": "{points} points this season; {remaining, plural, one {# more point} other {# more points}} reaches the warning threshold ({next} points).",
+    "okLine": "{points, plural, =0 {No outstanding points.} one {# outstanding point} other {# outstanding points}}{points, plural, =0 {} other {; {remaining, plural, one {# more point} other {# more points}} reaches the warning threshold ({next} points).}}",
     "penalty": {
       "overdue": "Penalty {number} ({task}) was due on {date}, {days, plural, one {# day} other {# days}} ago, and is not marked done.",
       "today": "Penalty {number} ({task}) is today ({date}).",
       "soon": "Penalty {number} ({task}) is in {days, plural, one {# day} other {# days}} ({date})."
     },
     "recent": "New in the last {days} days: {violations} violations and {penalties} penalties.",
-    "claim": {
-      "title": "Say which member you are",
-      "description": "Once set, this page shows your points, upcoming penalties and new records.",
-      "button": "Set up",
-      "pending": "You said you are {name}; an officer still needs to approve it. Your points show here after that."
-    },
     "mine": "My status: {name}",
     "myRecords": "My records",
     "admin": {
-      "pendingLinks": "{count, plural, one {# account is} other {# accounts are}} waiting for you to approve which member they are.",
       "overdue": "{count, plural, one {# penalty is} other {# penalties are}} past its date and not marked done.",
       "upcoming": "{count, plural, one {# penalty is} other {# penalties are}} due within {days} days.",
-      "open": "View"
-    }
-  },
-  "Claim": {
-    "title": "My points",
-    "description": "Tell the app which member you are, then see your own points and penalty reminders.",
-    "intro": "Pick yourself from the list. An officer approves it before your points show.",
-    "label": "I am",
-    "help": "If your name is missing or someone else already picked it, ask an officer.",
-    "noGroup": "No group",
-    "submit": "Send",
-    "pending": "You said you are {name}; an officer still needs to approve it. If that was a mistake, cancel and pick again.",
-    "cancel": "Cancel and pick again",
-    "cancelled": "Cancelled; you can pick again"
-  },
-  "Accounts": {
-    "title": "Accounts",
-    "description": "Members pick which member they are after signing in. Approve the right ones so they see their own reminders.",
-    "columns": {
-      "account": "Account",
-      "member": "Member",
-      "status": "Status",
-      "createdAt": "Sent"
+      "open": "View",
+      "withoutEmail": "{count, plural, one {# active member has} other {# active members have}} no email, so the app cannot tell who they are when they sign in."
     },
-    "approved": "Approved",
-    "pending": "Waiting",
-    "emptyTitle": "Nobody has asked yet",
-    "emptyDescription": "Members show up here after they pick their name under My points.",
-    "approve": "Approve",
-    "reject": "Reject",
-    "unlink": "Unlink",
-    "approvedToast": "Approved as {name}",
-    "rejectTitle": "Reject this link?",
-    "rejectMessage": "Account \"{account}\" said it is {name}. After rejecting, it can pick again.",
-    "unlinkTitle": "Unlink this account?",
-    "unlinkMessage": "Account \"{account}\" will no longer be linked to {name}. It has to pick again and be approved to see its reminders."
+    "unlinked": {
+      "title": "The app does not know which member you are yet",
+      "no_email": "Your account has no verified email. Check your email in the team's sign-in system, then sign out and in again.",
+      "not_listed": "Your account's email ({email}) is not on the member list. Ask an officer to add it to your member record, then reload this page.",
+      "taken": "Your email is on the member list, but that member is linked to another account. Ask an officer to unlink the old one."
+    }
   },
   "Settings": {
     "title": "Reminders",
-    "description": "When points count as a warning or an alert, and how early penalties are flagged. Points are this season's violation points.",
+    "description": "When outstanding points count as a warning or an alert, and how early penalties are flagged. Outstanding points are this season's violation points not yet covered by a scheduled or completed penalty.",
     "fields": {
       "warnPoints": "Warning threshold (yellow)",
       "alertPoints": "Alert threshold (red)",
@@ -402,7 +375,7 @@
     "pointsValue": "{points} points",
     "daysValue": "{days, plural, =0 {On the day only} one {# day} other {# days}}",
     "editTitle": "Edit reminders",
-    "warnHelp": "Season points from which members are warned in yellow",
+    "warnHelp": "Outstanding points from which members are warned in yellow",
     "alertHelp": "Above the warning threshold; from here members are alerted in red",
     "alertError": "Must be 1 to 100 and above the warning threshold",
     "dueSoonHelp": "0 flags penalties on the day only",

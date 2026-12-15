@@ -14,12 +14,14 @@ received, the points already scheduled or completed as penalties, and the points
   first season also takes every record dated before it, and without any season all records count together.
 - One violation can be recorded for several members at once (one record each), for example everyone absent from a
   meeting.
-- Members see their own status. After signing in, a member picks which member on the list they are, and an admin
-  approves it under Accounts. From then on the overview and My points show their season points against the
+- Members see their own status. Admins put each member's email (in the team's sign-in system) on their record; the
+  first sign-in with that verified email links the account to the member, as in the team's other apps, and from then
+  on the account itself is matched. The overview and My points then show their outstanding points against the
   thresholds, penalties that are overdue or coming up, and records added in the last 7 days.
-- Season points are colored by two thresholds an admin sets under Reminders (by default yellow from 3 points, red
-  from 5), and penalties show whether they are overdue or coming up. Admins see how many accounts wait for approval
-  and how many penalties are overdue or coming up.
+- Outstanding points (violation points not yet covered by a scheduled or completed penalty) are colored by two
+  thresholds an admin sets under Reminders (by default yellow from 3 points, red from 5), and penalties show whether
+  they are overdue or coming up. Admins see how many active members have no email yet and how many penalties are
+  overdue or coming up.
 
 It replaces a shared spreadsheet; `scripts/import-xlsx.ts` imports that spreadsheet once.
 

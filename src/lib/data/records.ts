@@ -8,11 +8,11 @@ import prisma from "../prisma";
 import { DEFAULT_SETTINGS } from "../reminders";
 import type { ChoiceKind, MemberInput, NewViolationsInput, PenaltyInput, SeasonInput, SettingsInput, ViolationInput } from "../validation";
 
-const MEMBER_FIELDS = ["name", "position", "group", "note", "active"] as const;
+const MEMBER_FIELDS = ["name", "position", "group", "note", "active", "email"] as const;
 const VIOLATION_FIELDS = ["occurredAt", "memberId", "reason", "points", "note"] as const;
 const PENALTY_FIELDS = ["scheduledOn", "memberId", "supervisorId", "task", "points", "completed", "note"] as const;
 const SEASON_FIELDS = ["name", "startsOn"] as const;
-const LINK_FIELDS = ["memberId", "accountName", "approved"] as const;
+const LINK_FIELDS = ["memberId", "accountName", "email"] as const;
 const SETTINGS_FIELDS = ["warnPoints", "alertPoints", "dueSoonDays"] as const;
 const SETTINGS_ID = "app";
 // Created and deleted records also note their number in the audit log, so the entry still says which one it was.
@@ -92,17 +92,13 @@ export async function listRecentlyAdded(since: Date): Promise<Set<string>> {
   return new Set(entries.map((e) => e.objectId));
 }
 
-export function getLinkForAccount(accountId: string) {
-  return prisma.accountLink.findUnique({ where: { accountId } });
-}
-
-/** Waiting requests first, then the approved links, newest first in each. */
 export function listLinks() {
-  return prisma.accountLink.findMany({ orderBy: [{ approved: "asc" }, { createdAt: "desc" }] });
+  return prisma.accountLink.findMany({ orderBy: { createdAt: "desc" } });
 }
 
-export function countPendingLinks() {
-  return prisma.accountLink.count({ where: { approved: false } });
+/** Active members no account can link to yet, because they have no email. */
+export function countMembersWithoutEmail() {
+  return prisma.member.count({ where: { active: true, OR: [{ email: null }, { email: { isSet: false } }] } });
 }
 
 /** The reminder settings, or the defaults (version 0) until an admin saves them. */
@@ -168,10 +164,21 @@ async function updateVersioned<T extends { id: string; version: number }>(
 
 // ---- Members ----
 
+/** Name and email must each be unique; `except` is the member being edited. */
+async function memberConflicts(input: MemberInput, except?: string) {
+  const [byName, byEmail] = await Promise.all([
+    prisma.member.findUnique({ where: { name: input.name } }),
+    input.email ? prisma.member.findFirst({ where: { email: input.email } }) : null,
+  ]);
+  return [
+    ...(byName && byName.id !== except ? [{ field: "name", code: "duplicate" }] : []),
+    ...(byEmail && byEmail.id !== except ? [{ field: "email", code: "duplicate" }] : []),
+  ];
+}
+
 export async function createMember(input: MemberInput, actor: string): Promise<ActionResult<{ id: string }>> {
-  if (await prisma.member.findUnique({ where: { name: input.name } })) {
-    return fail("invalid_request", { fields: [{ field: "name", code: "duplicate" }] });
-  }
+  const fields = await memberConflicts(input);
+  if (fields.length > 0) return fail("invalid_request", { fields });
   return prisma.$transaction(async (tx) => {
     const member = await tx.member.create({ data: input });
     await audit(tx, { actor, action: "create", objectType: "member", objectId: member.id, changes: diffChanges(null, input, MEMBER_FIELDS) });
@@ -181,9 +188,8 @@ export async function createMember(input: MemberInput, actor: string): Promise<A
 
 export async function updateMember(id: string, version: number, input: MemberInput, actor: string): Promise<ActionResult> {
   const before = await prisma.member.findUnique({ where: { id } });
-  if (before && before.name !== input.name && await prisma.member.findUnique({ where: { name: input.name } })) {
-    return fail("invalid_request", { fields: [{ field: "name", code: "duplicate" }] });
-  }
+  const fields = before ? await memberConflicts(input, id) : [];
+  if (fields.length > 0) return fail("invalid_request", { fields });
   return updateVersioned("member", before, version, input, MEMBER_FIELDS, actor, (tx) =>
     tx.member.updateMany({ where: { id, version }, data: { ...input, version: { increment: 1 } } }));
 }
@@ -397,62 +403,51 @@ export async function deleteSeason(id: string, version: number, actor: string): 
 
 // ---- Account links ----
 
-/** A member already taken by another approved account, as a field error. */
-async function memberTaken(memberId: string, exceptLinkId?: string) {
-  const taken = await prisma.accountLink.findFirst({ where: { memberId, approved: true, ...(exceptLinkId ? { NOT: { id: exceptLinkId } } : {}) } });
-  return taken ? [{ field: "memberId", code: "taken" }] : [];
-}
+export type AccountIdentity = { accountId: string; accountName: string; email: string | null };
 
-/** A signed-in account says which member it is. It waits for an admin to approve it. */
-export async function claimMember(
-  account: { accountId: string; accountName: string },
-  memberId: string,
-  actor: string,
-): Promise<ActionResult> {
-  if (await prisma.accountLink.findUnique({ where: { accountId: account.accountId } })) {
-    return fail("invalid_request", { fields: [{ field: "account", code: "duplicate" }] });
+/** Why a signed-in account is not linked to a member. */
+export type LinkMiss = "no_email" | "not_listed" | "taken";
+
+/**
+ * The member a signed-in account is, linking it on its first visit the way the team's other apps do: an account
+ * already linked is that member whatever its email now is; otherwise the member whose email equals the account's
+ * verified email is linked to it, unless another account already has that member.
+ */
+export async function resolveAccountLink(account: AccountIdentity): Promise<{ memberId: string } | { miss: LinkMiss }> {
+  const existing = await prisma.accountLink.findUnique({ where: { accountId: account.accountId } });
+  if (existing) return { memberId: existing.memberId };
+  if (!account.email) return { miss: "no_email" };
+
+  const member = await prisma.member.findFirst({ where: { email: account.email.toLowerCase() } });
+  if (!member) return { miss: "not_listed" };
+  if (await prisma.accountLink.findFirst({ where: { memberId: member.id } })) return { miss: "taken" };
+
+  const data = { accountId: account.accountId, accountName: account.accountName, email: account.email.toLowerCase(), memberId: member.id };
+  try {
+    await prisma.$transaction(async (tx) => {
+      const link = await tx.accountLink.create({ data });
+      await audit(tx, { actor: data.email, action: "create", objectType: "link", objectId: link.id, changes: diffChanges(null, data, LINK_FIELDS) });
+    });
+  } catch (error) {
+    // Two first visits at once: the other one linked it.
+    if ((error as { code?: string }).code !== "P2002") throw error;
   }
-  const fields = [...await checkMembers([memberId], ["memberId"])];
-  if (fields.length === 0) fields.push(...await memberTaken(memberId));
-  if (fields.length > 0) return fail("invalid_request", { fields });
-
-  const data = { ...account, memberId, approved: false };
-  return prisma.$transaction(async (tx) => {
-    const link = await tx.accountLink.create({ data });
-    await audit(tx, { actor, action: "create", objectType: "link", objectId: link.id, changes: diffChanges(null, data, LINK_FIELDS) });
-    return ok();
-  });
+  const linked = await prisma.accountLink.findUnique({ where: { accountId: account.accountId } });
+  return linked ? { memberId: linked.memberId } : { miss: "taken" };
 }
 
-/** Withdraws the account's own request while it still waits for approval. */
-export async function cancelClaim(accountId: string, actor: string): Promise<ActionResult> {
-  const before = await prisma.accountLink.findUnique({ where: { accountId } });
-  if (!before || before.approved) return fail("not_found");
+/**
+ * Unlinks the account from a member, e.g. after they moved to a new account. The member's email links again at
+ * the next sign-in with it.
+ */
+export async function unlinkMember(memberId: string, actor: string): Promise<ActionResult> {
+  const links = await prisma.accountLink.findMany({ where: { memberId } });
+  if (links.length === 0) return fail("not_found");
   return prisma.$transaction(async (tx) => {
-    const { count } = await tx.accountLink.deleteMany({ where: { id: before.id, version: before.version } });
-    if (count === 0) return fail("version_conflict");
-    await audit(tx, { actor, action: "delete", objectType: "link", objectId: before.id, changes: diffChanges(before, null, LINK_FIELDS) });
-    return ok();
-  });
-}
-
-export async function approveLink(id: string, version: number, actor: string): Promise<ActionResult> {
-  const before = await prisma.accountLink.findUnique({ where: { id } });
-  const fields = before ? await memberTaken(before.memberId, id) : [];
-  if (fields.length > 0) return fail("invalid_request", { fields });
-  return updateVersioned("link", before, version, { ...before, approved: true }, ["approved"], actor, (tx) =>
-    tx.accountLink.updateMany({ where: { id, version }, data: { approved: true, version: { increment: 1 } } }));
-}
-
-/** Turns down a request, or undoes an approved link. The account can then ask again. */
-export async function deleteLink(id: string, version: number, actor: string): Promise<ActionResult> {
-  const before = await prisma.accountLink.findUnique({ where: { id } });
-  if (!before) return fail("not_found");
-  if (before.version !== version) return fail("version_conflict");
-  return prisma.$transaction(async (tx) => {
-    const { count } = await tx.accountLink.deleteMany({ where: { id, version } });
-    if (count === 0) return fail("version_conflict");
-    await audit(tx, { actor, action: "delete", objectType: "link", objectId: id, changes: diffChanges(before, null, LINK_FIELDS) });
+    for (const link of links) {
+      await tx.accountLink.delete({ where: { id: link.id } });
+      await audit(tx, { actor, action: "delete", objectType: "link", objectId: link.id, changes: diffChanges(link, null, LINK_FIELDS) });
+    }
     return ok();
   });
 }

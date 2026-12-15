@@ -11,8 +11,9 @@ import { nextThreshold, pointLevel, RECENT_DAYS, type ReminderSettings } from "@
 const STATUS = { overdue: "error", today: "warning", soon: "info" } as const;
 
 /**
- * A member's reminders: where their season points stand against the thresholds, penalties overdue or coming up,
- * and records added lately. `points` is null when the page shows an earlier season, where thresholds do not apply.
+ * A member's reminders: where their outstanding points (not yet covered by a penalty) stand against the
+ * thresholds, penalties overdue or coming up, and records added lately. `points` is null when the page shows an
+ * earlier season, where thresholds do not apply.
  */
 export default function ReminderList(props: {
   points: number | null;
@@ -25,8 +26,10 @@ export default function ReminderList(props: {
   const t = useTranslations("Reminders");
   const dates = useDates();
 
-  const level = points === null ? null : pointLevel(points, settings);
-  const next = points === null ? null : nextThreshold(points, settings);
+  // More penalties than points owed leaves nothing outstanding.
+  const owed = points === null ? null : Math.max(points, 0);
+  const level = owed === null ? null : pointLevel(owed, settings);
+  const next = owed === null ? null : nextThreshold(owed, settings);
 
   return (
     <Stack gap={2}>
@@ -49,7 +52,7 @@ export default function ReminderList(props: {
         </Alert.Root>
       )}
       {level === "ok" && next && (
-        <Text textStyle="sm" color="fg.muted">{t("okLine", { points: points ?? 0, remaining: next.remaining, next: next.at })}</Text>
+        <Text textStyle="sm" color="fg.muted">{t("okLine", { points: owed ?? 0, remaining: next.remaining, next: next.at })}</Text>
       )}
 
       {penalties.map(({ penalty, due }) => {

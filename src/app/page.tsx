@@ -21,7 +21,7 @@ export default async function OverviewPage() {
     loadAccountLink(viewer),
     viewer.isAdmin ? loadAdminReminders() : null,
   ]);
-  const myId = link.status === "approved" ? link.memberId : null;
+  const myId = link.status === "linked" ? link.memberId : null;
   const mine = myId ? data.summary.find((s) => s.id === myId) : undefined;
   const isMyNew = (r: { id: string; memberId: string }) => r.memberId === myId && data.newIds.includes(r.id);
 
@@ -31,7 +31,8 @@ export default async function OverviewPage() {
       <SeasonNotice season={data.season} isCurrent={data.isCurrentSeason} />
       <OverviewReminders
         link={link}
-        points={mine && data.isCurrentSeason ? mine.violationPoints : null}
+        showUnlinked={!viewer.isAdmin}
+        points={mine && data.isCurrentSeason ? mine.outstandingPoints : null}
         settings={data.settings}
         penalties={myId ? await loadPenaltyReminders(myId) : []}
         newViolations={data.violations.filter(isMyNew).length}

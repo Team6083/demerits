@@ -132,8 +132,9 @@ export function PenaltyDialog(props: Open & {
   );
 }
 
-export function MemberDialog(props: Open & { member?: MemberDTO }) {
-  const { member, ...open } = props;
+/** `email` is the member's sign-in email, which only admins see, so it is not part of MemberDTO. */
+export function MemberDialog(props: Open & { member?: MemberDTO; email?: string | null }) {
+  const { member, email, ...open } = props;
   const t = useTranslations("Members");
   const tc = useTranslations("Common");
 
@@ -144,6 +145,7 @@ export function MemberDialog(props: Open & { member?: MemberDTO }) {
       group: formText(form, "group"),
       note: formText(form, "note"),
       active: form.get("active") === "true",
+      email: formText(form, "email"),
     };
     return member ? updateMemberAction(member.id, member.version, input) : createMemberAction(input);
   };
@@ -162,6 +164,8 @@ export function MemberDialog(props: Open & { member?: MemberDTO }) {
           <TextField name="position" label={t("fields.position")} error={fieldError("position")} defaultValue={member?.position} maxLength={50}
             helper={t("positionHelp")} />
         </SimpleGrid>
+        <TextField name="email" type="email" label={t("fields.email")} error={fieldError("email")} defaultValue={email} maxLength={254}
+          helper={t("emailHelp")} />
         <NoteField name="note" label={tc("note")} error={fieldError("note")} defaultValue={member?.note} />
         <CheckboxField name="active" label={t("fields.active")} defaultChecked={member?.active ?? true} />
       </>}

@@ -15,6 +15,8 @@ declare module "next-auth" {
       isAdmin: boolean;
       allowed: boolean;
       roles: string[];
+      /** `email` when the identity provider verified it; only a verified email links the account to a member. */
+      verifiedEmail: string | null;
     } & DefaultSession["user"];
   }
 }
@@ -24,6 +26,8 @@ declare module "next-auth/jwt" {
     sub?: string;
     // Roles from the last signature-verified access token.
     roles?: string[];
+    // The ID token's email_verified at sign-in.
+    emailVerified?: boolean;
     accessToken?: string;
     accessTokenExpiresAt?: number;
     refreshToken?: string;
@@ -109,13 +113,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       }
     },
 
-    async jwt({ token, account, trigger }) {
+    async jwt({ token, account, trigger, profile }) {
       if (trigger === "signIn" && account) {
         const { sub, roles } = await verifyAccessToken(account.access_token!);
         return {
           ...token,
           sub,
           roles,
+          emailVerified: profile?.email_verified === true,
           accessToken: account.access_token,
           accessTokenExpiresAt: account.expires_at,
           refreshToken: account.refresh_token,
@@ -163,7 +168,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       // Roles are re-evaluated against the current settings on every request.
       const roles = token.roles ?? [];
       const { isAdmin, allowed } = accessFor(roles);
-      session.user = { ...session.user, id: token.sub ?? "", roles, isAdmin, allowed };
+      session.user = { ...session.user, id: token.sub ?? "", roles, isAdmin, allowed,
+        verifiedEmail: token.emailVerified === true ? token.email ?? null : null };
       return session;
     },
   },

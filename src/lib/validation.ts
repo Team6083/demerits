@@ -8,6 +8,7 @@ import { parseLocalDateTime } from "./zoned-time";
 export const NAME_MAX = 50;
 export const LABEL_MAX = 100;
 export const NOTE_MAX = 500;
+export const EMAIL_MAX = 254;
 export const POINTS_MAX = 100;
 /** Most members one "add violation" can name at once. */
 export const MEMBERS_PER_BATCH = 100;
@@ -16,6 +17,7 @@ export const DUE_SOON_MAX = 30;
 
 const ID = /^[0-9a-f]{24}$/;
 const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Input = Record<string, unknown>;
 type Result<T> = { ok: true; value: T } | { ok: false; fields: FieldError[] };
@@ -48,6 +50,17 @@ class Checker {
     if (value.trim() !== value) this.error(field, "surrounding_whitespace");
     else if (value.length > opts.max) this.error(field, "too_long");
     return value;
+  }
+
+  /** An optional email address, returned in lower case (sign-in matches emails regardless of case). */
+  email(field: string): string | null {
+    const value = this.text(field, { max: EMAIL_MAX });
+    if (value === null || value.trim() !== value || value.length > EMAIL_MAX) return value;
+    if (!EMAIL.test(value)) {
+      this.error(field, "invalid");
+      return null;
+    }
+    return value.toLowerCase();
   }
 
   id(field: string, opts: { required: true }): string;
@@ -139,16 +152,24 @@ class Checker {
   }
 }
 
-export type MemberInput = { name: string; position: string | null; group: string | null; note: string | null; active: boolean };
+export type MemberInput = {
+  name: string;
+  position: string | null;
+  group: string | null;
+  note: string | null;
+  active: boolean;
+  email: string | null;
+};
 
 export function parseMemberInput(input: Input): Result<MemberInput> {
-  const c = new Checker(input, ["name", "position", "group", "note", "active"]);
+  const c = new Checker(input, ["name", "position", "group", "note", "active", "email"]);
   return c.result({
     name: c.text("name", { required: true, max: NAME_MAX }),
     position: c.text("position", { max: NAME_MAX }),
     group: c.text("group", { max: NAME_MAX }),
     note: c.text("note", { max: NOTE_MAX }),
     active: input.active === undefined ? true : c.bool("active"),
+    email: c.email("email"),
   });
 }
 

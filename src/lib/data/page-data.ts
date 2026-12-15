@@ -11,8 +11,8 @@ import type { Viewer } from "../session";
 import { summarize } from "../summary";
 import { type PenaltyDTO, toChoiceDTO, toMemberDTO, toPenaltyDTO, toSeasonDTO, toViolationDTO } from "./dto";
 import {
-  countPendingLinks, getLinkForAccount, getMember, getSettings, listChoices, listMembers, listOpenPenalties, listPenalties,
-  listRecentlyAdded, listSeasons, listViolations,
+  countMembersWithoutEmail, getMember, getSettings, listChoices, listMembers, listOpenPenalties, listPenalties,
+  listRecentlyAdded, listSeasons, listViolations, resolveAccountLink,
 } from "./records";
 
 /** The cookie the season picker sets; it lasts until the browser closes, so people come back to the current season. */
@@ -72,13 +72,17 @@ export async function loadRecords(memberId?: string) {
   };
 }
 
-/** Which member the signed-in account is, if it said so, and whether an admin approved it. */
+/**
+ * Which member the signed-in account is. Its first visit with a verified email that an admin put on a member links
+ * it (src/lib/data/records.ts); otherwise says why it is not linked.
+ */
 export async function loadAccountLink(viewer: Viewer) {
-  const link = viewer.id ? await getLinkForAccount(viewer.id) : null;
-  if (!link) return { status: "none" as const };
-  const member = await getMember(link.memberId);
-  if (!member) return { status: "none" as const };
-  return { status: link.approved ? "approved" as const : "pending" as const, memberId: member.id, memberName: member.name };
+  const found = viewer.id
+    ? await resolveAccountLink({ accountId: viewer.id, accountName: viewer.name, email: viewer.verifiedEmail })
+    : { miss: "no_email" as const };
+  const member = "memberId" in found ? await getMember(found.memberId) : null;
+  if (!member) return { status: "unlinked" as const, reason: "miss" in found ? found.miss : "not_listed" as const, email: viewer.email };
+  return { status: "linked" as const, memberId: member.id, memberName: member.name };
 }
 
 export type PenaltyReminder = { penalty: PenaltyDTO; due: DueInfo };
@@ -90,12 +94,12 @@ export async function loadPenaltyReminders(memberId: string): Promise<PenaltyRem
   return open.filter((p) => needsReminder(due[p.id].state)).map((p) => ({ penalty: toPenaltyDTO(p), due: due[p.id] }));
 }
 
-/** What needs an admin's attention: accounts waiting for approval, and penalties overdue or coming up. */
+/** What needs an admin's attention: members no account can link to yet, and penalties overdue or coming up. */
 export async function loadAdminReminders() {
-  const [pendingLinks, open, settings] = await Promise.all([countPendingLinks(), listOpenPenalties(), getSettings()]);
+  const [withoutEmail, open, settings] = await Promise.all([countMembersWithoutEmail(), listOpenPenalties(), getSettings()]);
   const due = Object.values(dueOf(open, settings, new Date()));
   return {
-    pendingLinks,
+    withoutEmail,
     overdue: due.filter((d) => d.state === "overdue").length,
     upcoming: due.filter((d) => d.state === "today" || d.state === "soon").length,
     dueSoonDays: settings.dueSoonDays,

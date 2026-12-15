@@ -1,4 +1,5 @@
-// What the app reminds people of: how close a member's season points are to the thresholds, and penalties that are
+// What the app reminds people of: how close a member's outstanding points (violation points not yet covered by a
+// scheduled or completed penalty) are to the thresholds, and penalties that are
 // coming up or overdue. Pure functions; the pages pass in the settings, the time and the team's time zone.
 
 import { toLocalDate } from "./zoned-time";

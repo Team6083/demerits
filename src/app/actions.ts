@@ -3,11 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 
-import { type ActionFailure, type ActionResult, fail } from "@/lib/action-result";
+import { type ActionResult, fail } from "@/lib/action-result";
 import { getTimeZone } from "@/lib/config";
 import * as records from "@/lib/data/records";
 import { logger } from "@/lib/logger";
-import { requireAccountActor, requireAdminActor } from "@/lib/session";
+import { requireAdminActor } from "@/lib/session";
 import {
   parseChoiceInput, parseMemberInput, parseNewViolationsInput, parsePenaltyInput, parseSeasonInput, parseSettingsInput,
   parseViolationInput,
@@ -15,18 +15,12 @@ import {
 
 type Input = Record<string, unknown>;
 
-type Account = { accountId: string; accountName: string; actor: string };
-
-/** Runs a change after `check` allows it, refreshes every page, and never leaks internal errors. */
-async function guarded<T, A extends { actor: string }>(
-  name: string,
-  check: () => Promise<A | ActionFailure>,
-  run: (caller: A) => Promise<ActionResult<T>>,
-): Promise<ActionResult<T>> {
+/** Checks the caller is an admin, runs the change, refreshes every page, and never leaks internal errors. */
+async function adminAction<T>(name: string, run: (actor: string) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
   try {
-    const caller = await check();
-    if ("ok" in caller) return caller;
-    const result = await run(caller);
+    const actor = await requireAdminActor();
+    if ("ok" in actor) return actor;
+    const result = await run(actor.actor);
     if (result.ok) revalidatePath("/", "layout");
     else logger.info({ action: name, code: result.code }, "action refused");
     return result;
@@ -36,16 +30,6 @@ async function guarded<T, A extends { actor: string }>(
     logger.error({ action: name, err: error instanceof Error ? error.name : "unknown", code: typeof code === "string" ? code : undefined }, "action failed");
     return fail("internal_error");
   }
-}
-
-/** For changes only admins may make. */
-function adminAction<T>(name: string, run: (actor: string) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
-  return guarded(name, requireAdminActor, (caller) => run(caller.actor));
-}
-
-/** For what any team member may do about their own account. */
-function accountAction<T>(name: string, run: (account: Account) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
-  return guarded(name, requireAccountActor, run);
 }
 
 function isVersion(value: unknown): value is number {
@@ -182,24 +166,9 @@ export async function deleteSeasonAction(id: string, version: number) {
 
 // ---- Account links ----
 
-/** The signed-in member says which member on the list they are; an admin approves it. */
-export async function claimMemberAction(memberId: string) {
-  return accountAction("claimMember", async ({ accountId, accountName, actor }) => {
-    if (!isId(memberId)) return fail("invalid_request", { fields: [{ field: "memberId", code: memberId ? "invalid" : "required" }] });
-    return records.claimMember({ accountId, accountName }, memberId, actor);
-  });
-}
-
-export async function cancelClaimAction() {
-  return accountAction("cancelClaim", async ({ accountId, actor }) => records.cancelClaim(accountId, actor));
-}
-
-export async function approveLinkAction(id: string, version: number) {
-  return adminAction("approveLink", async (actor) => (!isId(id) ? fail("not_found") : isVersion(version) ? records.approveLink(id, version, actor) : badVersion()));
-}
-
-export async function deleteLinkAction(id: string, version: number) {
-  return adminAction("deleteLink", async (actor) => (!isId(id) ? fail("not_found") : isVersion(version) ? records.deleteLink(id, version, actor) : badVersion()));
+/** Unlinks a member's sign-in account; their email links again at the next sign-in with it. */
+export async function unlinkMemberAction(memberId: string) {
+  return adminAction("unlinkMember", async (actor) => (isId(memberId) ? records.unlinkMember(memberId, actor) : fail("not_found")));
 }
 
 // ---- Settings ----

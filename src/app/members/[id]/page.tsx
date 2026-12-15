@@ -2,14 +2,14 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { Badge, Stack } from "@chakra-ui/react";
-import { FactList, MemberAvatar, PageColumn, TitleBar } from "@team6083/ui";
+import { MemberAvatar, PageColumn, TitleBar } from "@team6083/ui";
 
 import { pageViewer } from "@/components/common/PageGate";
 import PenaltiesPanel from "@/components/records/PenaltiesPanel";
+import PointStats, { outstandingPalette } from "@/components/records/PointStats";
 import ReminderList from "@/components/records/ReminderList";
 import SeasonNotice from "@/components/records/SeasonNotice";
 import SeasonPicker from "@/components/records/SeasonPicker";
-import { OutstandingBadge, PointsBadge } from "@/components/records/SummaryPanel";
 import ViolationsPanel from "@/components/records/ViolationsPanel";
 import { loadAccountLink, loadPenaltyReminders, loadRecords } from "@/lib/data/page-data";
 
@@ -24,7 +24,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
   const [data, reminders, link] = await Promise.all([loadRecords(id), loadPenaltyReminders(id), loadAccountLink(viewer)]);
   const summary = data.summary.find((s) => s.id === id);
   if (!summary) notFound();
-  const isMe = link.status === "approved" && link.memberId === id;
+  const isMe = link.status === "linked" && link.memberId === id;
 
   const t = await getTranslations("Member");
   const tc = await getTranslations("Common");
@@ -47,18 +47,21 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         />
         <SeasonNotice season={data.season} isCurrent={data.isCurrentSeason} />
         <ReminderList
-          points={data.isCurrentSeason ? summary.violationPoints : null}
+          points={data.isCurrentSeason ? summary.outstandingPoints : null}
           settings={data.settings}
           penalties={reminders}
           newViolations={data.violations.filter(isNew).length}
           newPenalties={own.filter(isNew).length}
         />
-        <FactList items={[
-          { label: t("violationPoints"), value: <PointsBadge points={summary.violationPoints} settings={data.settings} /> },
-          { label: t("scheduled"), value: summary.scheduledPoints },
-          { label: t("completed"), value: summary.completedPoints },
-          { label: t("outstanding"), value: <OutstandingBadge points={summary.outstandingPoints} /> },
-        ]} />
+        <PointStats
+          palette={outstandingPalette(summary.outstandingPoints, data.settings)}
+          first={{ label: t("outstanding"), value: summary.outstandingPoints }}
+          rest={[
+            { label: t("violationPoints"), value: summary.violationPoints },
+            { label: t("scheduled"), value: summary.scheduledPoints },
+            { label: t("completed"), value: summary.completedPoints },
+          ]}
+        />
 
         <Stack gap={4}>
           <TitleBar level={2} title={t("violations")} />

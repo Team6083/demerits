@@ -28,7 +28,9 @@ The app checks that every access token was issued to this client (`azp` equals `
 provide all of that; keep them assigned as default scopes. No custom mapper is needed.
 
 The `email` claim is recorded as the actor in the audit log (the user ID when there is none), and the name and
-email are shown in the account menu.
+email are shown in the account menu. A verified email (`email_verified` in the ID token) also links the account to
+the member whose record has that email, at its first sign-in; an unverified one links nothing. The link is kept by
+the account's `sub`, so changing the email in Keycloak later keeps it.
 
 ## 3. Roles
 

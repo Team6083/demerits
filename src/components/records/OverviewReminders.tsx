@@ -10,10 +10,12 @@ import ReminderList from "./ReminderList";
 
 type Link = Awaited<ReturnType<typeof loadAccountLink>>;
 
-/** The top of the overview: the viewer's own status (or how to set it up), and for admins what needs attention. */
+/** The top of the overview: the viewer's own status (or why it is missing), and for admins what needs attention. */
 export default async function OverviewReminders(props: {
   link: Link;
-  /** The viewer's season points; null when the page shows an earlier season. */
+  /** Say why the viewer's account is not linked to a member (not for admins, who are often not on the list). */
+  showUnlinked: boolean;
+  /** The viewer's outstanding points; null when the page shows an earlier season. */
   points: number | null;
   settings: ReminderSettings;
   penalties: PenaltyReminder[];
@@ -25,30 +27,23 @@ export default async function OverviewReminders(props: {
   const t = await getTranslations("Reminders");
 
   const adminItems = admin ? [
-    { count: admin.pendingLinks, status: "warning" as const, text: t("admin.pendingLinks", { count: admin.pendingLinks }), href: "/admin/accounts" },
+    { count: admin.withoutEmail, status: "warning" as const, text: t("admin.withoutEmail", { count: admin.withoutEmail }), href: "/admin/members" },
     { count: admin.overdue, status: "error" as const, text: t("admin.overdue", { count: admin.overdue }), href: "/penalties?status=overdue" },
     { count: admin.upcoming, status: "info" as const, text: t("admin.upcoming", { count: admin.upcoming, days: admin.dueSoonDays }), href: "/penalties?status=upcoming" },
   ].filter((item) => item.count > 0) : [];
 
   return (
     <Stack gap={4}>
-      {link.status === "none" && (
+      {link.status === "unlinked" && props.showUnlinked && (
         <Alert.Root status="info">
           <Alert.Indicator />
           <Alert.Content>
-            <Alert.Title>{t("claim.title")}</Alert.Title>
-            <Alert.Description>{t("claim.description")}</Alert.Description>
+            <Alert.Title>{t("unlinked.title")}</Alert.Title>
+            <Alert.Description>{t(`unlinked.${link.reason}`, { email: link.email ?? "" })}</Alert.Description>
           </Alert.Content>
-          <Button asChild size="sm" alignSelf="center"><NextLink href="/me">{t("claim.button")}</NextLink></Button>
         </Alert.Root>
       )}
-      {link.status === "pending" && (
-        <Alert.Root status="info">
-          <Alert.Indicator />
-          <Alert.Content><Alert.Description>{t("claim.pending", { name: link.memberName })}</Alert.Description></Alert.Content>
-        </Alert.Root>
-      )}
-      {link.status === "approved" && (
+      {link.status === "linked" && (
         <Card.Root size="sm" variant="outline">
           <Card.Header>
             <HStack justify="space-between" wrap="wrap" gap={2}>
