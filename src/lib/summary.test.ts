@@ -27,6 +27,16 @@ describe("summarize", () => {
     expect(rows.find((r) => r.id === "c")).toMatchObject({ violationPoints: 0, outstandingPoints: 0 });
   });
 
+  it("counts each team's records on the member's row for that team", () => {
+    const rows = summarize(
+      [{ ...members[0], teamId: "t1" }, { ...members[0], teamId: "t2" }],
+      [{ memberId: "a", teamId: "t1", points: 2 }, { memberId: "a", teamId: "t2", points: 5 }],
+      [{ memberId: "a", teamId: "t2", points: 1, completed: false }],
+    );
+    expect(rows.find((r) => r.teamId === "t1")).toMatchObject({ violationPoints: 2, outstandingPoints: 2 });
+    expect(rows.find((r) => r.teamId === "t2")).toMatchObject({ violationPoints: 5, scheduledPoints: 1, outstandingPoints: 4 });
+  });
+
   it("goes negative when more penalties were set than points were owed", () => {
     const [row] = summarize([members[0]], [], [{ memberId: "a", points: 2, completed: true }]);
     expect(row.outstandingPoints).toBe(-2);

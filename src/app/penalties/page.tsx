@@ -4,9 +4,11 @@ import { Stack } from "@chakra-ui/react";
 import { TitleBar } from "@team6083/ui";
 
 import { pageViewer } from "@/components/common/PageGate";
+import MultiTeamNotice from "@/components/records/MultiTeamNotice";
 import PenaltiesPanel, { type PenaltyStatus } from "@/components/records/PenaltiesPanel";
 import SeasonNotice from "@/components/records/SeasonNotice";
 import SeasonPicker from "@/components/records/SeasonPicker";
+import TeamSwitch from "@/components/records/TeamSwitch";
 import { loadRecords } from "@/lib/data/page-data";
 
 const STATUSES: readonly PenaltyStatus[] = ["scheduled", "completed", "overdue", "upcoming"];
@@ -24,10 +26,11 @@ export default async function PenaltiesPage({ searchParams }: { searchParams: Pr
 
   return (
     <Stack gap={6}>
-      <TitleBar title={t("title")} description={t("description")} end={<SeasonPicker seasons={data.seasons} selectedId={data.season?.id ?? null} />} />
+      <TitleBar title={t("title")} description={t("description")} end={<TeamSwitch>{!data.multiTeam && <SeasonPicker seasons={data.seasons} selectedId={data.season?.id ?? null} />}</TeamSwitch>} />
       <SeasonNotice season={data.season} isCurrent={data.isCurrentSeason} />
-      <PenaltiesPanel rows={data.penalties} members={data.members} tasks={data.tasks} timeZone={data.timeZone} isAdmin={viewer.isAdmin}
-        newIds={data.newIds} due={data.due} initialStatus={initialStatus} />
+      <MultiTeamNotice />
+      <PenaltiesPanel rows={data.penalties} members={data.members} tasks={data.tasks} timeZone={data.timeZone} isAdmin={viewer.isAdmin && !data.multiTeam}
+        teamLabels={data.teamLabels} newIds={data.newIds} due={data.due} initialStatus={initialStatus} />
     </Stack>
   );
 }

@@ -5,6 +5,7 @@ import { Alert, Button, Card, HStack, Stack } from "@chakra-ui/react";
 import { LuArrowRight } from "react-icons/lu";
 
 import type { loadAccountLink, loadAdminReminders, PenaltyReminder } from "@/lib/data/page-data";
+import { memberHref } from "@/lib/links";
 import type { ReminderSettings } from "@/lib/reminders";
 import ReminderList from "./ReminderList";
 import ReminderRows, { type ReminderRow, topStatus } from "./ReminderRows";
@@ -22,6 +23,10 @@ export default async function OverviewReminders(props: {
   penalties: PenaltyReminder[];
   newViolations: number;
   newPenalties: number;
+  /** Whether the linked member is in the team shown; their status there is shown only if so. */
+  inTeam: boolean;
+  /** On a page of several teams: the team the status is for, named in the title and opened by the link. */
+  team?: { id: string; label: string };
   admin: Awaited<ReturnType<typeof loadAdminReminders>> | null;
 }) {
   const { link, admin } = props;
@@ -50,14 +55,16 @@ export default async function OverviewReminders(props: {
           </Alert.Content>
         </Alert.Root>
       )}
-      {link.status === "linked" && (
+      {link.status === "linked" && props.inTeam && (
         <ReminderList points={props.points} settings={props.settings} penalties={props.penalties}
           newViolations={props.newViolations} newPenalties={props.newPenalties}
           header={(
             <HStack justify="space-between" wrap="wrap" gap={2}>
-              <Card.Title>{t("mine", { name: link.memberName })}</Card.Title>
+              <Card.Title>
+                {props.team ? t("mineInTeam", { name: link.memberName, team: props.team.label }) : t("mine", { name: link.memberName })}
+              </Card.Title>
               <Button asChild size="xs" variant="ghost">
-                <NextLink href={`/members/${link.memberId}`}>{t("myRecords")}<LuArrowRight /></NextLink>
+                <NextLink href={memberHref(link.memberId, props.team?.id)}>{t("myRecords")}<LuArrowRight /></NextLink>
               </Button>
             </HStack>
           )} />

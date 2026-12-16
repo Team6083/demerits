@@ -13,6 +13,7 @@ import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { useRunAction } from "@/components/common/feedback";
 import { matchesSearch, useDates } from "@/components/common/format";
 import type { ChoiceDTO, MemberDTO, PenaltyDTO } from "@/lib/data/dto";
+import { memberHref } from "@/lib/links";
 import { type DueInfo, workOrder } from "@/lib/reminders";
 import { toLocalDate } from "@/lib/zoned-time";
 import { PenaltyDialog } from "./dialogs";
@@ -41,11 +42,13 @@ export default function PenaltiesPanel(props: {
   fixedMemberId?: string;
   /** Records added lately, marked as new. */
   newIds?: string[];
+  /** When the page shows several teams: each team's name, for a team column. */
+  teamLabels?: Record<string, string> | null;
   /** Where each penalty stands today, by id. */
   due?: Record<string, DueInfo>;
   initialStatus?: PenaltyStatus;
 }) {
-  const { rows, members, tasks, timeZone, isAdmin, fixedMemberId, newIds = [], due = {}, initialStatus = "" } = props;
+  const { rows, members, tasks, timeZone, isAdmin, fixedMemberId, teamLabels, newIds = [], due = {}, initialStatus = "" } = props;
   const t = useTranslations("Penalties");
   const tc = useTranslations("Common");
   const dates = useDates();
@@ -83,6 +86,7 @@ export default function PenaltiesPanel(props: {
 
   const columns: DataColumn<PenaltyDTO>[] = [
     { key: "number", header: t("fields.number"), cell: (r) => r.number, sortValue: (r) => r.number, numeric: true, width: "5rem", priority: "secondary" },
+    ...(teamLabels ? [{ key: "team", header: tc("team"), cell: (r: PenaltyDTO) => teamLabels[r.teamId] ?? null, sortValue: (r: PenaltyDTO) => teamLabels[r.teamId] ?? null }] : []),
     {
       key: "scheduledOn",
       header: t("fields.scheduledOn"),
@@ -93,7 +97,7 @@ export default function PenaltiesPanel(props: {
       key: "member",
       header: t("fields.member"),
       priority: "primary" as const,
-      cell: (r: PenaltyDTO) => <Link asChild><NextLink href={`/members/${r.memberId}`}>{nameOf(r.memberId)}</NextLink></Link>,
+      cell: (r: PenaltyDTO) => <Link asChild><NextLink href={memberHref(r.memberId, r.teamId)}>{nameOf(r.memberId)}</NextLink></Link>,
       sortValue: (r: PenaltyDTO) => nameOf(r.memberId),
     }]),
     { key: "task", header: t("fields.task"), cell: (r) => r.task, sortValue: (r) => r.task, priority: fixedMemberId ? "primary" : undefined },

@@ -45,6 +45,15 @@ describe("validateConfig", () => {
     expect(warnings).toHaveLength(2);
   });
 
+  it("checks and shows the team sync rules", () => {
+    const good = validateConfig({ ...valid, TEAM_SYNC_RULES: "/teams/*=$1, officer=club" });
+    expect(good.errors).toEqual([]);
+    expect(good.summary).toContain("TEAM_SYNC_RULES=/teams/*=$1,officer=club");
+    expect(good.summary).toContain("OIDC_GROUPS_CLAIM=groups");
+    expect(validateConfig({ ...valid, TEAM_SYNC_RULES: "/teams/*" }).errors).toHaveLength(1);
+    expect(validateConfig(valid).summary).toContain("TEAM_SYNC_RULES=(unset");
+  });
+
   it("does not require AUTH_SECRET outside production", () => {
     const { errors } = validateConfig({ ...valid, NODE_ENV: "development", AUTH_SECRET: undefined });
     expect(errors).toEqual([]);

@@ -42,7 +42,10 @@ export default function MembersAdminPanel({ members, accounts }: { members: Memb
     {
       key: "active",
       header: t("fields.status"),
-      cell: (m) => (m.active ? <Badge colorPalette="green">{tc("active")}</Badge> : <Badge>{tc("inactive")}</Badge>),
+      cell: (m) => <>
+        {m.active ? <Badge colorPalette="green">{tc("active")}</Badge> : <Badge>{tc("inactive")}</Badge>}
+        {m.synced && <Badge ms={1} colorPalette="blue" variant="outline" title={t("syncedHelp")}>{t("synced")}</Badge>}
+      </>,
       sortValue: (m) => (m.active ? 0 : 1),
     },
     {
@@ -106,7 +109,7 @@ export default function MembersAdminPanel({ members, accounts }: { members: Memb
           title={t("deleteTitle")}
           message={t("deleteMessage", { name: deleting.name })}
           confirmLabel={tc("delete")}
-          onConfirm={() => deleteMemberAction(deleting.id, deleting.version)}
+          onConfirm={() => deleteMemberAction(deleting.id, deleting.membershipVersion)}
         />
       )}
     </Stack>

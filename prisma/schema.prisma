@@ -8,31 +8,75 @@ generator client {
   output   = "../src/generated/prisma"
 }
 
-// A team member who can receive violation points or serve a penalty.
-model Member {
+// A team of the club. Teams form a tree: the whole club at the root, its teams below it. Every record belongs to
+// one team, the one whose rules it was made under: violation reasons and penalty tasks are the team's own and those
+// of the teams above it; reminder settings, seasons and record numbers are the team's own.
+model Team {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   // Bumped on every change; edits must send the version they read (optimistic concurrency).
   version   Int      @default(1)
 
-  name     String  @unique
-  // Free-form position (e.g. captain, lead); empty for regular members.
-  position String?
-  group    String?
+  name         String  @unique
+  // Short fixed code that TEAM_SYNC_RULES name the team by (e.g. "frc6083"), so renaming the team keeps the rules
+  // working. Unique among teams that have one (a partial index, see scripts/db-indexes.ts).
+  key          String?
+  parentTeam   Team?   @relation("TeamToSubTeams", fields: [parentTeamId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  parentTeamId String? @db.ObjectId
+  subTeams     Team[]  @relation("TeamToSubTeams")
+
+  memberships Membership[]
+}
+
+// A person in the club who can receive violation points or serve a penalty. Everyone in the club sees everyone;
+// which teams they are in, and their place there, are their memberships.
+model Member {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  version   Int      @default(1)
+
+  // Not unique across the club: two people may share a name. The app keeps names unique within a team.
+  name     String
   note     String?
-  // Inactive members stay in history but are hidden from pickers.
-  active   Boolean @default(true)
   // Their email in the team's sign-in system, lower case. The first sign-in with this verified email links the
   // account to the member. Only admins see it. Unique, checked by the app (a unique index would count every
   // member without one as a duplicate).
   email    String?
 
+  memberships         Membership[]
   violations          Violation[]
   penalties           Penalty[]   @relation("PenaltyMember")
   supervisedPenalties Penalty[]   @relation("PenaltySupervisor")
 
   @@index([email])
+}
+
+// A member's place in a team.
+model Membership {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  version   Int      @default(1)
+
+  team     Team    @relation(fields: [teamId], references: [id])
+  teamId   String  @db.ObjectId
+  member   Member  @relation(fields: [memberId], references: [id])
+  memberId String  @db.ObjectId
+  // Free-form position (e.g. captain, lead); empty for regular members.
+  position String?
+  group    String?
+  // Members who left the team stay in its history but are hidden from its pickers.
+  active   Boolean @default(true)
+  // Where the place in the team comes from: an admin added it (manual), and/or the person's Keycloak groups or roles
+  // matched TEAM_SYNC_RULES at their last sign-in (synced). The sync sets and clears only `synced`; the place goes
+  // when neither is left.
+  manual   Boolean @default(true)
+  synced   Boolean @default(false)
+
+  @@unique([teamId, memberId])
+  @@index([memberId])
 }
 
 // One rule violation that adds points to a member.
@@ -42,8 +86,9 @@ model Violation {
   updatedAt DateTime @updatedAt
   version   Int      @default(1)
 
-  // Human-facing sequence number, kept from the spreadsheet on import.
-  number     Int      @unique
+  teamId     String   @db.ObjectId
+  // Human-facing sequence number within the team, kept from the spreadsheet on import.
+  number     Int
   occurredAt DateTime
   member     Member   @relation(fields: [memberId], references: [id])
   memberId   String   @db.ObjectId
@@ -51,6 +96,7 @@ model Violation {
   points     Int
   note       String?
 
+  @@unique([teamId, number])
   @@index([memberId])
   @@index([occurredAt])
 }
@@ -62,7 +108,8 @@ model Penalty {
   updatedAt DateTime @updatedAt
   version   Int      @default(1)
 
-  number       Int      @unique
+  teamId       String   @db.ObjectId
+  number       Int
   scheduledOn  DateTime
   member       Member   @relation("PenaltyMember", fields: [memberId], references: [id])
   memberId     String   @db.ObjectId
@@ -73,6 +120,7 @@ model Penalty {
   completed    Boolean  @default(false)
   note         String?
 
+  @@unique([teamId, number])
   @@index([memberId])
   @@index([scheduledOn])
 }
@@ -85,9 +133,13 @@ model Season {
   updatedAt DateTime @updatedAt
   version   Int      @default(1)
 
-  name     String   @unique
+  teamId   String   @db.ObjectId
+  name     String
   // Midnight of the first day, in the team's time zone (TZ).
-  startsOn DateTime @unique
+  startsOn DateTime
+
+  @@unique([teamId, name])
+  @@unique([teamId, startsOn])
 }
 
 // Which member a sign-in account is. Made at the account's first sign-in whose verified email matches a member's
@@ -108,11 +160,13 @@ model AccountLink {
   @@index([memberId])
 }
 
-// Settings an admin can change; a single document with the id "app". Defaults apply until it exists.
+// Settings a team's admin can change; one document per team. Defaults apply until it exists.
 model Settings {
-  id        String   @id @map("_id")
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
   updatedAt DateTime @updatedAt
   version   Int      @default(1)
+
+  teamId String @unique @db.ObjectId
 
   // Outstanding points (not yet covered by a penalty) at which a member is warned, and alerted.
   warnPoints  Int
@@ -121,18 +175,20 @@ model Settings {
   dueSoonDays Int
 }
 
-// Values offered in the violation reason and penalty task pickers.
+// Values offered in the violation reason and penalty task pickers. A team offers its own and those of the teams
+// above it.
 model Choice {
   id        String @id @default(auto()) @map("_id") @db.ObjectId
+  teamId    String @db.ObjectId
   // violation_reason | penalty_task
   kind      String
   label     String
   sortOrder Int
 
-  @@unique([kind, label])
+  @@unique([teamId, kind, label])
 }
 
-// Next sequence number per object type ("violation", "penalty").
+// Next sequence number per team and object type, with the id "<violation|penalty>:<team id>".
 model Counter {
   id    String @id @map("_id")
   value Int
@@ -146,6 +202,8 @@ model AuditEntry {
   action     String
   objectType String
   objectId   String
+  // The team whose record or setting changed; null for what belongs to no team (accounts, a member's own fields).
+  teamId     String?  @db.ObjectId
   // [{ field, from, to }]
   changes    Json
 

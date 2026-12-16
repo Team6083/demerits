@@ -1,22 +1,25 @@
 // What server pages hand to client components: plain JSON, dates as RFC 3339 strings.
 
-import type { AuditEntry, Choice, Member, Penalty, Season, Violation } from "@/generated/prisma";
+import type { AuditEntry, Choice, Penalty, Season, Violation } from "@/generated/prisma";
+import type { TeamMember } from "./records";
 
-export type MemberDTO = Pick<Member, "id" | "version" | "name" | "position" | "group" | "note" | "active">;
-export type ViolationDTO = Pick<Violation, "id" | "version" | "number" | "memberId" | "reason" | "points" | "note"> & { occurredAt: string };
-export type PenaltyDTO = Pick<Penalty, "id" | "version" | "number" | "memberId" | "supervisorId" | "task" | "points" | "completed" | "note"> & {
+/** A member of the team the page shows. `version` is the person's, `membershipVersion` their place in the team's. */
+export type MemberDTO = Pick<TeamMember, "id" | "teamId" | "version" | "membershipVersion" | "name" | "position" | "group" | "note" | "active" | "synced">;
+export type ViolationDTO = Pick<Violation, "id" | "teamId" | "version" | "number" | "memberId" | "reason" | "points" | "note"> & { occurredAt: string };
+export type PenaltyDTO = Pick<Penalty, "id" | "teamId" | "version" | "number" | "memberId" | "supervisorId" | "task" | "points" | "completed" | "note"> & {
   scheduledOn: string;
 };
 export type ChoiceDTO = Pick<Choice, "id" | "label">;
 
-export const toMemberDTO = ({ id, version, name, position, group, note, active }: Member): MemberDTO =>
-  ({ id, version, name, position, group, note, active });
+export const toMemberDTO = ({ id, teamId, version, membershipVersion, name, position, group, note, active, synced }: TeamMember): MemberDTO =>
+  ({ id, teamId, version, membershipVersion, name, position, group, note, active, synced });
 
-export const toViolationDTO = ({ id, version, number, memberId, reason, points, note, occurredAt }: Violation): ViolationDTO =>
-  ({ id, version, number, memberId, reason, points, note, occurredAt: occurredAt.toISOString() });
+export const toViolationDTO = ({ id, teamId, version, number, memberId, reason, points, note, occurredAt }: Violation): ViolationDTO =>
+  ({ id, teamId, version, number, memberId, reason, points, note, occurredAt: occurredAt.toISOString() });
 
 export const toPenaltyDTO = (p: Penalty): PenaltyDTO => ({
   id: p.id,
+  teamId: p.teamId,
   version: p.version,
   number: p.number,
   memberId: p.memberId,

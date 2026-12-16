@@ -11,6 +11,8 @@ export type ActionErrorCode =
   | "not_found"
   | "version_conflict"
   | "blocked_by_dependency"
+  // The member's place in the team comes from their Keycloak groups or roles (TEAM_SYNC_RULES).
+  | "managed_by_sync"
   | "internal_error";
 
 export type Blocker = { objectType: string; count: number };

@@ -3,20 +3,37 @@
 //   node dist/setup-db.cjs          (in the image)
 //   npm run setup:db                (from a checkout; `npx prisma db push` works too)
 //
-// Safe to run again: existing indexes with the same definition are left as they are. Run it once per database
-// before first use, and again after a release that changes the indexes.
+// Safe to run again: existing indexes with the same definition are left as they are, and indexes it made earlier
+// that the schema no longer has are dropped (for example a unique number from before records belonged to teams). It
+// also fills in fields added in later releases on documents written before them. Run it once per database before
+// first use, and again after every release.
 
-import { INDEXES } from "./db-indexes";
+import { EXTRA_INDEXES, INDEXES, isOwnIndexName } from "./db-indexes";
 import { PrismaClient } from "../src/generated/prisma";
 
 async function main() {
   const prisma = new PrismaClient();
   try {
-    const collections = [...new Set(INDEXES.map((index) => index.collection))];
+    // Fields added later, with the values the earlier documents meant: places in a team so far were all added by hand.
+    await prisma.$runCommandRaw({
+      update: "Membership",
+      updates: [{ q: { synced: { $exists: false } }, u: { $set: { manual: true, synced: false } }, multi: true }],
+    });
+
+    const all = [...INDEXES, ...EXTRA_INDEXES];
+    const collections = [...new Set(all.map((index) => index.collection))];
     for (const collection of collections) {
-      const indexes = INDEXES.filter((index) => index.collection === collection).map(({ name, key, unique }) =>
-        unique ? { name, key, unique } : { name, key },
-      );
+      const wanted = new Set(all.filter((index) => index.collection === collection).map((index) => index.name));
+      const existing = await prisma.$runCommandRaw({ listIndexes: collection }).catch(() => null) as
+        { cursor?: { firstBatch?: { name: string }[] } } | null;
+      for (const { name } of existing?.cursor?.firstBatch ?? []) {
+        if (!isOwnIndexName(collection, name) || wanted.has(name)) continue;
+        await prisma.$runCommandRaw({ dropIndexes: collection, index: name });
+        console.log(`${collection}: dropped ${name}`);
+      }
+      const indexes = all.filter((index) => index.collection === collection).map(({ name, key, unique, partialFilterExpression }) => ({
+        name, key, ...(unique ? { unique } : {}), ...(partialFilterExpression ? { partialFilterExpression } : {}),
+      }));
       await prisma.$runCommandRaw({ createIndexes: collection, indexes });
       console.log(`${collection}: ${indexes.map((index) => index.name).join(", ")}`);
     }

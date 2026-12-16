@@ -6,7 +6,7 @@ import { TitleBar } from "@team6083/ui";
 import AuditPanel from "@/components/admin/AuditPanel";
 import { pageViewer } from "@/components/common/PageGate";
 import { toAuditDTOs } from "@/lib/data/audit-view";
-import { listAudit, listMembers, OBJECT_TYPES, type ObjectType } from "@/lib/data/records";
+import { listAllMemberNames, listAudit, OBJECT_TYPES, type ObjectType } from "@/lib/data/records";
 
 const PAGE_SIZE = 50;
 
@@ -22,7 +22,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const t = await getTranslations("Audit");
   const [{ entries, total }, members] = await Promise.all([
     listAudit({ page, pageSize: PAGE_SIZE, objectType }),
-    listMembers(),
+    listAllMemberNames(),
   ]);
 
   return (

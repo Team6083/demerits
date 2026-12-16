@@ -12,6 +12,7 @@ import { deleteViolationAction } from "@/app/actions";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { matchesSearch, useDates } from "@/components/common/format";
 import type { ChoiceDTO, MemberDTO, ViolationDTO } from "@/lib/data/dto";
+import { memberHref } from "@/lib/links";
 import { toLocalDate } from "@/lib/zoned-time";
 import { ViolationDialog } from "./dialogs";
 
@@ -25,8 +26,10 @@ export default function ViolationsPanel(props: {
   fixedMemberId?: string;
   /** Records added lately, marked as new. */
   newIds?: string[];
+  /** When the page shows several teams: each team's name, for a team column. */
+  teamLabels?: Record<string, string> | null;
 }) {
-  const { rows, members, reasons, timeZone, isAdmin, fixedMemberId, newIds = [] } = props;
+  const { rows, members, reasons, timeZone, isAdmin, fixedMemberId, teamLabels, newIds = [] } = props;
   const t = useTranslations("Violations");
   const tc = useTranslations("Common");
   const dates = useDates();
@@ -61,6 +64,7 @@ export default function ViolationsPanel(props: {
 
   const columns: DataColumn<ViolationDTO>[] = [
     { key: "number", header: t("fields.number"), cell: (r) => r.number, sortValue: (r) => r.number, numeric: true, width: "5rem", priority: "secondary" },
+    ...(teamLabels ? [{ key: "team", header: tc("team"), cell: (r: ViolationDTO) => teamLabels[r.teamId] ?? null, sortValue: (r: ViolationDTO) => teamLabels[r.teamId] ?? null }] : []),
     {
       key: "occurredAt",
       header: t("fields.occurredAt"),
@@ -71,7 +75,7 @@ export default function ViolationsPanel(props: {
       key: "member",
       header: t("fields.member"),
       priority: "primary" as const,
-      cell: (r: ViolationDTO) => <Link asChild><NextLink href={`/members/${r.memberId}`}>{nameOf(r.memberId)}</NextLink></Link>,
+      cell: (r: ViolationDTO) => <Link asChild><NextLink href={memberHref(r.memberId, r.teamId)}>{nameOf(r.memberId)}</NextLink></Link>,
       sortValue: (r: ViolationDTO) => nameOf(r.memberId),
     }]),
     { key: "reason", header: t("fields.reason"), cell: (r) => r.reason, sortValue: (r) => r.reason, priority: fixedMemberId ? "primary" : undefined },

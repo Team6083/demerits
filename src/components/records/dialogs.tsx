@@ -148,7 +148,7 @@ export function MemberDialog(props: Open & { member?: MemberDTO; email?: string 
       active: form.get("active") === "true",
       email: formText(form, "email"),
     };
-    return member ? updateMemberAction(member.id, member.version, input) : createMemberAction(input);
+    return member ? updateMemberAction(member.id, { version: member.version, membershipVersion: member.membershipVersion }, input) : createMemberAction(input);
   };
 
   return (

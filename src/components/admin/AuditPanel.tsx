@@ -15,7 +15,7 @@ const OBJECT_TYPES = ["violation", "penalty", "member", "choice", "season", "lin
 const DATE_TIME_FIELDS = new Set(["occurredAt"]);
 const DATE_FIELDS = new Set(["scheduledOn", "startsOn"]);
 const MEMBER_FIELDS = new Set(["memberId", "supervisorId"]);
-const BOOLEAN_FIELDS = new Set(["completed", "active", "approved"]);
+const BOOLEAN_FIELDS = new Set(["completed", "active", "approved", "synced"]);
 const ACTION_COLORS: Record<string, string> = { create: "green", update: "blue", delete: "red" };
 
 export default function AuditPanel(props: {
@@ -65,7 +65,10 @@ export default function AuditPanel(props: {
     return gone && e.action !== "delete" ? `${text}${t("gone")}` : text;
   };
 
-  const actor = (a: string) => (a.startsWith("import:") ? t("importActor", { file: a.slice("import:".length) }) : a);
+  const actor = (a: string) => {
+    if (a.startsWith("import:")) return t("importActor", { file: a.slice("import:".length) });
+    return a === "sync:keycloak" ? t("syncActor") : a;
+  };
 
   const columns: DataColumn<AuditDTO>[] = [
     { key: "at", header: t("columns.at"), cell: (e) => dates.dateTime(e.at), width: "10rem" },

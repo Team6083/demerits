@@ -63,7 +63,8 @@
     "notFoundTitle": "找不到這個頁面",
     "notFoundDescription": "這個頁面或紀錄不存在，或已經被刪除。",
     "home": "回到總覽",
-    "new": "新"
+    "new": "新",
+    "team": "隊伍"
   },
   "Errors": {
     "codes": {
@@ -73,7 +74,8 @@
       "invalid_request": "有些欄位的值不正確。",
       "not_found": "這筆紀錄已經不存在，請重新整理頁面。",
       "version_conflict": "這筆紀錄剛剛被其他人改過，請重新整理頁面後再試一次。",
-      "internal_error": "發生錯誤，請稍後再試。"
+      "internal_error": "發生錯誤，請稍後再試。",
+      "managed_by_sync": "這位隊員是依 Keycloak 群組自動加入這個隊伍的，要移除請到 Keycloak 調整這位隊員的群組；或改成「已離隊」。"
     },
     "blocked_by_dependency": "還有{list}記著這位隊員，所以不能刪除，請改成「已離隊」。",
     "blockers": {
@@ -107,7 +109,8 @@
       "violationPoints": "違規點數",
       "scheduled": "已安排",
       "completed": "已完成",
-      "outstanding": "未安排"
+      "outstanding": "未安排",
+      "team": "隊伍"
     },
     "stats": {
       "violationPoints": "違規點數",
@@ -127,7 +130,8 @@
       "outstanding": "排序：未安排點數（多到少）",
       "violations": "排序：違規點數（多到少）",
       "name": "排序：姓名"
-    }
+    },
+    "warnedOnlyTeams": "只顯示未安排點數達到自己隊伍警告門檻的隊員"
   },
   "Violations": {
     "title": "違規紀錄",
@@ -206,7 +210,8 @@
     "violations": "違規紀錄",
     "penalties": "處罰紀錄",
     "supervised": "負責監督的處罰",
-    "you": "你"
+    "you": "你",
+    "otherTeam": "這是 {team} 的紀錄。要新增或修改，請在右上角切到 {team}。"
   },
   "Members": {
     "title": "隊員",
@@ -234,7 +239,9 @@
     "notSignedIn": "還沒登入過",
     "unlink": "解除帳號連結",
     "unlinkTitle": "要解除帳號連結嗎？",
-    "unlinkMessage": "{name} 和帳號「{account}」的連結會被解除。之後用隊員資料上的 email 登入的帳號會重新連上。"
+    "unlinkMessage": "{name} 和帳號「{account}」的連結會被解除。之後用隊員資料上的 email 登入的帳號會重新連上。",
+    "synced": "Keycloak 群組",
+    "syncedHelp": "依 Keycloak 群組自動加入這個隊伍；要移除請到 Keycloak 調整群組。"
   },
   "Choices": {
     "title": "選項",
@@ -343,8 +350,10 @@
       "warnPoints": "提醒門檻",
       "alertPoints": "警告門檻",
       "dueSoonDays": "提前提醒天數",
-      "email": "Email"
-    }
+      "email": "Email",
+      "synced": "依 Keycloak 群組加入"
+    },
+    "syncActor": "Keycloak 群組同步"
   },
   "Reminders": {
     "alertTitle": "還有 {points} 點還沒安排處罰",
@@ -372,7 +381,8 @@
       "no_email": "你的帳號沒有經過驗證的 email。請到隊上帳號系統確認 email 後，登出再重新登入。",
       "not_listed": "你的帳號 email（{email}）不在隊員名單上。請幹部在隊員資料填上這個 email，之後重新整理頁面就會出現你的點數。",
       "taken": "隊員名單上有你的 email，但那位隊員已經連到另一個帳號。請找幹部解除舊的連結。"
-    }
+    },
+    "mineInTeam": "我的狀況：{name}・{team}"
   },
   "Settings": {
     "title": "提醒設定",
@@ -390,5 +400,10 @@
     "alertError": "要介於 1 到 100，而且比提醒門檻大",
     "dueSoonHelp": "0 表示只在處罰當天提醒",
     "dueSoonError": "要介於 0 到 30"
+  },
+  "Teams": {
+    "picker": "隊伍",
+    "withSubTeams": "{name}（含底下所有隊伍）",
+    "readOnly": "這裡是 {name} 和底下所有隊伍的總覽，每個人的點數照自己隊伍的規則算。要新增或修改紀錄，請在右上角切到那個隊伍。"
   }
 }

@@ -63,7 +63,8 @@
     "notFoundTitle": "Page not found",
     "notFoundDescription": "This page or record does not exist, or it was deleted.",
     "home": "Back to overview",
-    "new": "New"
+    "new": "New",
+    "team": "Team"
   },
   "Errors": {
     "codes": {
@@ -73,7 +74,8 @@
       "invalid_request": "Some of the values are not valid.",
       "not_found": "This record no longer exists. Reload the page.",
       "version_conflict": "Someone else changed this record in the meantime. Reload the page and try again.",
-      "internal_error": "Something went wrong. Try again in a moment."
+      "internal_error": "Something went wrong. Try again in a moment.",
+      "managed_by_sync": "This member is in the team through their Keycloak groups; to take them out, change their groups in Keycloak, or mark them as left."
     },
     "blocked_by_dependency": "This member cannot be deleted while {list} still name them. Mark them inactive instead.",
     "blockers": {
@@ -107,7 +109,8 @@
       "violationPoints": "Points",
       "scheduled": "Scheduled",
       "completed": "Completed",
-      "outstanding": "Outstanding"
+      "outstanding": "Outstanding",
+      "team": "Team"
     },
     "stats": {
       "violationPoints": "Violation points",
@@ -127,7 +130,8 @@
       "outstanding": "Sort: outstanding points (most first)",
       "violations": "Sort: violation points (most first)",
       "name": "Sort: name"
-    }
+    },
+    "warnedOnlyTeams": "Only members at their own team's warning threshold"
   },
   "Violations": {
     "title": "Violations",
@@ -206,7 +210,8 @@
     "violations": "Violations",
     "penalties": "Penalties",
     "supervised": "Penalties they supervise",
-    "you": "You"
+    "you": "You",
+    "otherTeam": "These are {team}'s records. To add or change them, switch to {team} at the top right."
   },
   "Members": {
     "title": "Members",
@@ -234,7 +239,9 @@
     "notSignedIn": "Not signed in yet",
     "unlink": "Unlink account",
     "unlinkTitle": "Unlink this account?",
-    "unlinkMessage": "{name} will no longer be linked to account \"{account}\". The next account to sign in with the member's email is linked instead."
+    "unlinkMessage": "{name} will no longer be linked to account \"{account}\". The next account to sign in with the member's email is linked instead.",
+    "synced": "Keycloak group",
+    "syncedHelp": "In this team through their Keycloak groups; change the groups in Keycloak to take them out."
   },
   "Choices": {
     "title": "Lists",
@@ -343,8 +350,10 @@
       "warnPoints": "Warning threshold",
       "alertPoints": "Alert threshold",
       "dueSoonDays": "Days of notice",
-      "email": "Email"
-    }
+      "email": "Email",
+      "synced": "From Keycloak groups"
+    },
+    "syncActor": "Keycloak group sync"
   },
   "Reminders": {
     "alertTitle": "{points} outstanding points",
@@ -372,7 +381,8 @@
       "no_email": "Your account has no verified email. Check your email in the team's sign-in system, then sign out and in again.",
       "not_listed": "Your account's email ({email}) is not on the member list. Ask an officer to add it to your member record, then reload this page.",
       "taken": "Your email is on the member list, but that member is linked to another account. Ask an officer to unlink the old one."
-    }
+    },
+    "mineInTeam": "My status: {name} · {team}"
   },
   "Settings": {
     "title": "Reminders",
@@ -390,5 +400,10 @@
     "alertError": "Must be 1 to 100 and above the warning threshold",
     "dueSoonHelp": "0 flags penalties on the day only",
     "dueSoonError": "Must be 0 to 30"
+  },
+  "Teams": {
+    "picker": "Team",
+    "withSubTeams": "{name} (with all teams below)",
+    "readOnly": "This is an overview of {name} and every team below it; each member's points follow their own team's rules. To add or change records, switch to that team at the top right."
   }
 }

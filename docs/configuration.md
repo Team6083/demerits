@@ -20,6 +20,8 @@ about settings that start but probably do not do what you want.
 | `AUTH_TRUST_HOST` | No | | Auth.js setting: `true` to trust the `Host` / `X-Forwarded-*` headers, usually needed behind a reverse proxy when `AUTH_URL` is not set. |
 | `ADMIN_ROLES` | No (warned) | | Comma-separated roles that may change data. Realm roles as-is (`officer`), client roles as `<client>:<role>`. Unset: nobody can change anything. |
 | `ALLOWED_ROLES` | No (warned) | | Comma-separated roles that may read. Admins are always allowed. Unset: everyone who can sign in to the realm can read every record, which is rarely right for member data. |
+| `TEAM_SYNC_RULES` | No | | Comma-separated `<group or role>=<team key>` rules that put people in teams from Keycloak, e.g. `/teams/*=$1`. Unset: teams are kept by hand only. See [keycloak.md](keycloak.md#6-teams-from-groups-optional). |
+| `OIDC_GROUPS_CLAIM` | No | `groups` | Access token claim (a dot path) that lists the person's groups, for rules that match groups. |
 | `AUTH_KEYCLOAK_ALGORITHMS` | No | `RS256` | Comma-separated access token signature algorithms to accept. Asymmetric only (`RS*`, `PS*`, `ES*`, `EdDSA`). |
 | `ORG_NAME` | No | | Organisation name shown next to the app name and in the footer. |
 | `TZ` | No | the system's | IANA time zone in which dates are shown, entered and imported, e.g. `Asia/Taipei`. Set it: container images default to UTC. |

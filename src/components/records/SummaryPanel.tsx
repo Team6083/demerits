@@ -11,6 +11,7 @@ import { LuCalendarPlus, LuUsers } from "react-icons/lu";
 import { matchesSearch } from "@/components/common/format";
 import PointStats, { outstandingPalette } from "@/components/records/PointStats";
 import type { ChoiceDTO, MemberDTO } from "@/lib/data/dto";
+import { memberHref } from "@/lib/links";
 import { pointLevel, type ReminderSettings } from "@/lib/reminders";
 import type { MemberSummary } from "@/lib/summary";
 import { totalsOf } from "@/lib/summary";
@@ -36,7 +37,15 @@ export type ScheduleData = { members: MemberDTO[]; tasks: ChoiceDTO[]; timeZone:
  * anything or a search is typed). Admins get a button on each member who owes points that opens a new penalty for
  * them, filled in with what they owe. On a phone, each member is a compact two-line row instead of a card.
  */
-export default function SummaryPanel({ rows, settings, schedule }: { rows: MemberSummary[]; settings: ReminderSettings; schedule?: ScheduleData }) {
+export default function SummaryPanel({ rows, settings, schedule, teamLabels, settingsByTeam }: {
+  rows: MemberSummary[];
+  settings: ReminderSettings;
+  schedule?: ScheduleData;
+  /** When the page shows several teams: each team's name, for a team column. */
+  teamLabels?: Record<string, string> | null;
+  /** Each team's settings: a member's points are colored by their own team's thresholds. */
+  settingsByTeam?: Record<string, ReminderSettings>;
+}) {
   const t = useTranslations("Overview");
   const tc = useTranslations("Common");
 
@@ -48,13 +57,17 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
   const [sort, setSort] = useState<DataSort["by"]>({ key: "outstanding", direction: "desc" });
   const [scheduling, setScheduling] = useState<MemberSummary | null>(null);
 
+  const settingsOf = (r: MemberSummary) => (r.teamId && settingsByTeam?.[r.teamId]) || settings;
+  const rowId = (r: MemberSummary) => `${r.teamId ?? ""}:${r.id}`;
+  const teamOf = (r: MemberSummary) => (r.teamId && teamLabels?.[r.teamId]) || null;
+
   const groups = useMemo(() => [...new Set(rows.map((r) => r.group).filter((g): g is string => !!g))].sort(), [rows]);
 
   const filtered = rows.filter((r) =>
     (showInactive || r.active)
     && matchesSearch(search, r.name, r.group, r.position)
     && (!group || r.group === group)
-    && (!warnedOnly || r.outstandingPoints >= settings.warnPoints));
+    && (!warnedOnly || r.outstandingPoints >= settingsOf(r).warnPoints));
   const totals = totalsOf(filtered);
   const activeCount = [group, warnedOnly, showInactive].filter(Boolean).length;
 
@@ -73,15 +86,21 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
       header: t("columns.name"),
       priority: "primary",
       cell: (r) => <>
-        <Link asChild><NextLink href={`/members/${r.id}`}>{r.name}</NextLink></Link>
+        <Link asChild><NextLink href={memberHref(r.id, r.teamId)}>{r.name}</NextLink></Link>
         {!r.active && <Badge ms={2} size="xs">{tc("inactive")}</Badge>}
       </>,
       sortValue: (r) => r.name,
     },
+    ...(teamLabels ? [{
+      key: "team",
+      header: t("columns.team"),
+      cell: (r: MemberSummary) => teamOf(r),
+      sortValue: (r: MemberSummary) => teamOf(r),
+    }] : []),
     {
       key: "outstanding",
       header: t("columns.outstanding"),
-      cell: (r) => <OutstandingBadge points={r.outstandingPoints} settings={settings} />,
+      cell: (r) => <OutstandingBadge points={r.outstandingPoints} settings={settingsOf(r)} />,
       sortValue: (r) => r.outstandingPoints,
       numeric: true,
     },
@@ -141,7 +160,7 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
             </NativeSelect.Root>
           </Field.Root>
           <Checkbox.Root checked={warnedOnly} onCheckedChange={(e) => setWarnedOnly(e.checked === true)}>
-            <Checkbox.HiddenInput /><Checkbox.Control /><Checkbox.Label>{t("warnedOnly", { points: settings.warnPoints })}</Checkbox.Label>
+            <Checkbox.HiddenInput /><Checkbox.Control /><Checkbox.Label>{teamLabels ? t("warnedOnlyTeams") : t("warnedOnly", { points: settings.warnPoints })}</Checkbox.Label>
           </Checkbox.Root>
           <Checkbox.Root checked={showInactive} onCheckedChange={(e) => setShowInactive(e.checked === true)}>
             <Checkbox.HiddenInput /><Checkbox.Control /><Checkbox.Label>{t("showInactive")}</Checkbox.Label>
@@ -154,7 +173,7 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
           aria-label={t("title")}
           rows={shown}
           columns={columns}
-          getRowId={(r) => r.id}
+          getRowId={rowId}
           sort={{ by: sort, onChange: setSort }}
           emptyCell="—"
           empty={<EmptyState icon={<LuUsers />} title={rows.length === 0 ? t("emptyTitle") : tc("noMatches")} />}
@@ -171,15 +190,15 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
         </NativeSelect.Root>
         {phoneRows.length === 0 && <EmptyState icon={<LuUsers />} title={rows.length === 0 ? t("emptyTitle") : tc("noMatches")} />}
         {phoneRows.map((r) => (
-          <Box key={r.id} borderWidth="1px" rounded="l2" px={3} py={2.5}>
+          <Box key={rowId(r)} borderWidth="1px" rounded="l2" px={3} py={2.5}>
             <HStack justify="space-between" gap={2}>
               <HStack gap={2} minW={0}>
-                <Link asChild fontWeight="medium"><NextLink href={`/members/${r.id}`}>{r.name}</NextLink></Link>
+                <Link asChild fontWeight="medium"><NextLink href={memberHref(r.id, r.teamId)}>{r.name}</NextLink></Link>
                 {!r.active && <Badge size="xs">{tc("inactive")}</Badge>}
               </HStack>
               <HStack gap={2} flexShrink={0}>
                 {scheduleButton(r)}
-                <OutstandingBadge points={r.outstandingPoints} settings={settings} size="lg" />
+                <OutstandingBadge points={r.outstandingPoints} settings={settingsOf(r)} size="lg" />
               </HStack>
             </HStack>
             <Text textStyle="xs" color="fg.muted" mt={1}>

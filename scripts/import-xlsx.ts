@@ -1,11 +1,13 @@
-// One-time import of the team's original spreadsheet into an empty database.
+// One-time import of a team's original spreadsheet into the team.
 //
-//   DATABASE_URL=... TZ=Asia/Taipei npm run import:xlsx -- <file.xlsx> [--dry-run] [--replace]
+//   DATABASE_URL=... TZ=Asia/Taipei npm run import:xlsx -- <file.xlsx> --team <name> [--dry-run] [--replace]
 //
+// --team      the team the records belong to; made (at the top of the team tree) if there is none by that name
 // --dry-run   reads and checks the file, prints what would be imported, writes nothing
-// --replace   deletes all members, records, choices and counters first (audit entries are kept)
+// --replace   deletes the team's members, records, choices and counters first (audit entries are kept); people
+//             left in no team and named by no record are deleted too
 //
-// Without --replace it refuses to run against a database that already has members or records.
+// Without --replace it refuses to run when the team already has members or records.
 
 import ExcelJS from "exceljs";
 import { basename } from "node:path";
@@ -14,6 +16,7 @@ import { basename } from "node:path";
 import { type Cell, parseWorkbook, type Row } from "./xlsx-parse";
 import { PrismaClient } from "../src/generated/prisma";
 import { diffChanges } from "../src/lib/audit";
+import { counterId } from "../src/lib/teams";
 
 // Sheet names in the original spreadsheet, in order: summary, violations, penalties, choices.
 const SHEETS = { summary: 0, violations: 1, penalties: 2, choices: 3 } as const;
@@ -39,11 +42,13 @@ function rowsOf(sheet: ExcelJS.Worksheet | undefined): Row[] {
 
 async function main() {
   const args = process.argv.slice(2);
-  const file = args.find((a) => !a.startsWith("--"));
+  const teamAt = args.indexOf("--team");
+  const teamName = teamAt >= 0 ? args[teamAt + 1]?.trim() : undefined;
+  const file = args.find((a, i) => !a.startsWith("--") && i !== teamAt + 1);
   const dryRun = args.includes("--dry-run");
   const replace = args.includes("--replace");
-  if (!file) {
-    console.error("Usage: npm run import:xlsx -- <file.xlsx> [--dry-run] [--replace]");
+  if (!file || (teamAt >= 0 && !teamName) || (!teamName && !dryRun)) {
+    console.error("Usage: npm run import:xlsx -- <file.xlsx> --team <name> [--dry-run] [--replace]");
     process.exit(2);
   }
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -74,38 +79,51 @@ async function main() {
 
   const prisma = new PrismaClient();
   try {
-    const existing = await prisma.member.count() + await prisma.violation.count() + await prisma.penalty.count();
+    const team = await prisma.team.findUnique({ where: { name: teamName! } }) ?? await prisma.team.create({ data: { name: teamName! } });
+    const teamId = team.id;
+    const existing = await prisma.membership.count({ where: { teamId } })
+      + await prisma.violation.count({ where: { teamId } }) + await prisma.penalty.count({ where: { teamId } });
     if (existing > 0 && !replace) {
-      console.error("The database already has members or records. Run with --replace to delete them first.");
+      console.error(`The team "${team.name}" already has members or records. Run with --replace to delete them first.`);
       process.exit(1);
     }
 
     const actor = `import:${basename(file)}`;
     await prisma.$transaction(async (tx) => {
       if (replace) {
-        await tx.penalty.deleteMany();
-        await tx.violation.deleteMany();
-        await tx.member.deleteMany();
-        await tx.choice.deleteMany();
-        await tx.counter.deleteMany();
+        const formerIds = (await tx.membership.findMany({ where: { teamId }, select: { memberId: true } })).map((m) => m.memberId);
+        await tx.penalty.deleteMany({ where: { teamId } });
+        await tx.violation.deleteMany({ where: { teamId } });
+        await tx.membership.deleteMany({ where: { teamId } });
+        await tx.choice.deleteMany({ where: { teamId } });
+        await tx.counter.deleteMany({ where: { id: { in: [counterId("violation", teamId), counterId("penalty", teamId)] } } });
+        for (const id of formerIds) {
+          const left = await tx.membership.count({ where: { memberId: id } })
+            + await tx.violation.count({ where: { memberId: id } })
+            + await tx.penalty.count({ where: { OR: [{ memberId: id }, { supervisorId: id }] } });
+          if (left > 0) continue;
+          await tx.accountLink.deleteMany({ where: { memberId: id } });
+          await tx.member.delete({ where: { id } });
+        }
       }
 
       const ids = new Map<string, string>();
       for (const m of parsed.members) {
-        const created = await tx.member.create({ data: m });
+        const created = await tx.member.create({ data: { name: m.name, note: m.note } });
+        await tx.membership.create({ data: { teamId, memberId: created.id, position: m.position, group: m.group } });
         ids.set(m.name, created.id);
-        await tx.auditEntry.create({ data: { actor, action: "create", objectType: "member", objectId: created.id, changes: diffChanges(null, m, Object.keys(m)) as object[] } });
+        await tx.auditEntry.create({ data: { actor, action: "create", objectType: "member", objectId: created.id, teamId, changes: diffChanges(null, m, Object.keys(m)) as object[] } });
       }
 
       await tx.choice.createMany({ data: [
-        ...parsed.reasons.map((label, i) => ({ kind: "violation_reason", label, sortOrder: i + 1 })),
-        ...parsed.tasks.map((label, i) => ({ kind: "penalty_task", label, sortOrder: i + 1 })),
+        ...parsed.reasons.map((label, i) => ({ teamId, kind: "violation_reason", label, sortOrder: i + 1 })),
+        ...parsed.tasks.map((label, i) => ({ teamId, kind: "penalty_task", label, sortOrder: i + 1 })),
       ] });
 
       for (const v of parsed.violations) {
         const data = { number: v.number, occurredAt: v.occurredAt, memberId: ids.get(v.member)!, reason: v.reason, points: v.points, note: v.note };
-        const created = await tx.violation.create({ data });
-        await tx.auditEntry.create({ data: { actor, action: "create", objectType: "violation", objectId: created.id, changes: diffChanges(null, data, Object.keys(data)) as object[] } });
+        const created = await tx.violation.create({ data: { ...data, teamId } });
+        await tx.auditEntry.create({ data: { actor, action: "create", objectType: "violation", objectId: created.id, teamId, changes: diffChanges(null, data, Object.keys(data)) as object[] } });
       }
 
       for (const p of parsed.penalties) {
@@ -119,17 +137,17 @@ async function main() {
           completed: p.completed,
           note: p.note,
         };
-        const created = await tx.penalty.create({ data });
-        await tx.auditEntry.create({ data: { actor, action: "create", objectType: "penalty", objectId: created.id, changes: diffChanges(null, data, Object.keys(data)) as object[] } });
+        const created = await tx.penalty.create({ data: { ...data, teamId } });
+        await tx.auditEntry.create({ data: { actor, action: "create", objectType: "penalty", objectId: created.id, teamId, changes: diffChanges(null, data, Object.keys(data)) as object[] } });
       }
 
       // New records continue after the spreadsheet's numbers.
       const maxOf = (list: { number: number }[]) => list.reduce((max, r) => Math.max(max, r.number), 0);
-      await tx.counter.create({ data: { id: "violation", value: maxOf(parsed.violations) } });
-      await tx.counter.create({ data: { id: "penalty", value: maxOf(parsed.penalties) } });
+      await tx.counter.create({ data: { id: counterId("violation", teamId), value: maxOf(parsed.violations) } });
+      await tx.counter.create({ data: { id: counterId("penalty", teamId), value: maxOf(parsed.penalties) } });
     }, { timeout: 120_000 });
 
-    console.log("Imported.");
+    console.log(`Imported into the team "${team.name}".`);
   } finally {
     await prisma.$disconnect();
   }
