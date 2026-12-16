@@ -21,8 +21,13 @@ model Member {
   position String?
   group    String?
   note     String?
+  // The teams they are on (e.g. FRC 6083, FTC), a label for finding people: points and rules are the same for
+  // everyone. Filled from Keycloak groups when TEAM_SYNC_RULES is set.
+  teams    String[] @default([])
   // Inactive members stay in history but are hidden from pickers.
   active   Boolean @default(true)
+  // In a team through their Keycloak groups (TEAM_SYNC_RULES): leaving every such group makes them inactive.
+  synced   Boolean @default(false)
   // Their email in the team's sign-in system, lower case. The first sign-in with this verified email links the
   // account to the member. Only admins see it. Unique, checked by the app (a unique index would count every
   // member without one as a duplicate).

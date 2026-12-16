@@ -2,15 +2,15 @@
 
 import type { AuditEntry, Choice, Member, Penalty, Season, Violation } from "@/generated/prisma";
 
-export type MemberDTO = Pick<Member, "id" | "version" | "name" | "position" | "group" | "note" | "active">;
+export type MemberDTO = Pick<Member, "id" | "version" | "name" | "position" | "group" | "teams" | "note" | "active" | "synced">;
 export type ViolationDTO = Pick<Violation, "id" | "version" | "number" | "memberId" | "reason" | "points" | "note"> & { occurredAt: string };
 export type PenaltyDTO = Pick<Penalty, "id" | "version" | "number" | "memberId" | "supervisorId" | "task" | "points" | "completed" | "note"> & {
   scheduledOn: string;
 };
 export type ChoiceDTO = Pick<Choice, "id" | "label">;
 
-export const toMemberDTO = ({ id, version, name, position, group, note, active }: Member): MemberDTO =>
-  ({ id, version, name, position, group, note, active });
+export const toMemberDTO = ({ id, version, name, position, group, teams, note, active, synced }: Member): MemberDTO =>
+  ({ id, version, name, position, group, teams, note, active, synced });
 
 export const toViolationDTO = ({ id, version, number, memberId, reason, points, note, occurredAt }: Violation): ViolationDTO =>
   ({ id, version, number, memberId, reason, points, note, occurredAt: occurredAt.toISOString() });

@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
-import { Box, HStack, Icon, Stack, StackSeparator, Text } from "@chakra-ui/react";
+import { Box, HStack, Icon, Separator, Stack, Text } from "@chakra-ui/react";
 import { LuCircleAlert, LuInfo, LuTriangleAlert } from "react-icons/lu";
 
 export type ReminderStatus = "error" | "warning" | "info";
@@ -19,17 +19,23 @@ export function topStatus(rows: ReminderRow[]): ReminderStatus | null {
 export default function ReminderRows({ rows }: { rows: ReminderRow[] }) {
   const sorted = [...rows].sort((a, b) => ORDER[a.status] - ORDER[b.status]);
   return (
-    <Stack gap={3} separator={<StackSeparator />}>
-      {sorted.map((row) => (
-        <HStack key={row.key} align="flex-start" gap={3}>
-          {/* The icon goes in as a child, not `as`: this also renders in server components, which cannot pass functions. */}
-          <Icon color={COLOR[row.status]} boxSize={5} mt={row.title ? 0.5 : 0} flexShrink={0}>{ICON[row.status]}</Icon>
-          <Box flex="1" minW={0}>
-            {row.title && <Text fontWeight="semibold" color={COLOR[row.status]}>{row.title}</Text>}
-            <Text textStyle="sm" color={row.title ? "fg.muted" : undefined}>{row.text}</Text>
-          </Box>
-          {row.action && <Box flexShrink={0} alignSelf="center">{row.action}</Box>}
-        </HStack>
+    // Separators are drawn here rather than with Stack's `separator`: server components render this too, and the
+    // children Stack receives from one are not ones it can place separators between the same way on the server and
+    // in the browser (a hydration mismatch).
+    <Stack gap={3}>
+      {sorted.map((row, i) => (
+        <Fragment key={row.key}>
+          {i > 0 && <Separator />}
+          <HStack align="flex-start" gap={3}>
+            {/* The icon goes in as a child, not `as`: this also renders in server components, which cannot pass functions. */}
+            <Icon color={COLOR[row.status]} boxSize={5} mt={row.title ? 0.5 : 0} flexShrink={0}>{ICON[row.status]}</Icon>
+            <Box flex="1" minW={0}>
+              {row.title && <Text fontWeight="semibold" color={COLOR[row.status]}>{row.title}</Text>}
+              <Text textStyle="sm" color={row.title ? "fg.muted" : undefined}>{row.text}</Text>
+            </Box>
+            {row.action && <Box flexShrink={0} alignSelf="center">{row.action}</Box>}
+          </HStack>
+        </Fragment>
       ))}
     </Stack>
   );

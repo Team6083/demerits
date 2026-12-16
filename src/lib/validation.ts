@@ -52,6 +52,20 @@ class Checker {
     return value;
   }
 
+  /** A list of names, given as an array or as text separated by commas (, ， 、); empty items are dropped. */
+  names(field: string, opts: { max: number; maxItems: number }): string[] {
+    const value = this.input[field];
+    if (value === undefined || value === null || value === "") return [];
+    const items = typeof value === "string" ? value.split(/[,，、]/) : value;
+    if (!Array.isArray(items) || items.some((item) => typeof item !== "string")) {
+      this.error(field, "invalid");
+      return [];
+    }
+    const names = [...new Set((items as string[]).map((item) => item.trim()).filter(Boolean))];
+    if (names.length > opts.maxItems || names.some((name) => name.length > opts.max)) this.error(field, "too_long");
+    return names;
+  }
+
   /** An optional email address, returned in lower case (sign-in matches emails regardless of case). */
   email(field: string): string | null {
     const value = this.text(field, { max: EMAIL_MAX });
@@ -156,17 +170,19 @@ export type MemberInput = {
   name: string;
   position: string | null;
   group: string | null;
+  teams: string[];
   note: string | null;
   active: boolean;
   email: string | null;
 };
 
 export function parseMemberInput(input: Input): Result<MemberInput> {
-  const c = new Checker(input, ["name", "position", "group", "note", "active", "email"]);
+  const c = new Checker(input, ["name", "position", "group", "teams", "note", "active", "email"]);
   return c.result({
     name: c.text("name", { required: true, max: NAME_MAX }),
     position: c.text("position", { max: NAME_MAX }),
     group: c.text("group", { max: NAME_MAX }),
+    teams: c.names("teams", { max: NAME_MAX, maxItems: 10 }),
     note: c.text("note", { max: NOTE_MAX }),
     active: input.active === undefined ? true : c.bool("active"),
     email: c.email("email"),

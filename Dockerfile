@@ -32,8 +32,9 @@ RUN if [ -z "$NEXT_PUBLIC_BUILD_DATE" ]; then export NEXT_PUBLIC_BUILD_DATE="$(d
     npm run build
 
 # One-off jobs ship in the same image as the app (twelve-factor XII), see README:
-#   node dist/setup-db.cjs                     creates the database indexes
+#   node dist/setup-db.cjs                     creates the indexes and fills in fields added since
 #   node dist/import-xlsx.cjs <file.xlsx>      imports the original spreadsheet into an empty database
+#   node dist/sync-teams.cjs                   scheduled: members' teams follow Keycloak groups
 RUN npm run build:jobs
 
 # Production image

@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { summarize, totalsOf } from "./summary";
 
 const members = [
-  { id: "a", name: "Alex", position: "Captain", group: "Programming", active: true },
-  { id: "b", name: "Blair", position: null, group: "Mechanical", active: true },
-  { id: "c", name: "Casey", position: null, group: "Electrical", active: false },
+  { id: "a", name: "Alex", position: "Captain", group: "Programming", teams: ["FRC"], active: true },
+  { id: "b", name: "Blair", position: null, group: "Mechanical", teams: [], active: true },
+  { id: "c", name: "Casey", position: null, group: "Electrical", teams: ["FRC", "FTC"], active: false },
 ];
 
 describe("summarize", () => {

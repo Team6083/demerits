@@ -14,8 +14,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "import:xlsx": "tsx scripts/import-xlsx.ts",
-    "build:jobs": "esbuild scripts/import-xlsx.ts scripts/setup-db.ts --bundle --platform=node --target=node26 --format=cjs --outdir=dist --out-extension:.js=.cjs --external:../src/generated/prisma --log-level=warning",
-    "setup:db": "tsx scripts/setup-db.ts"
+    "build:jobs": "esbuild scripts/import-xlsx.ts scripts/setup-db.ts scripts/sync-teams.ts --bundle --platform=node --target=node26 --format=cjs --outdir=dist --out-extension:.js=.cjs --alias:@/generated/prisma=../src/generated/prisma --external:../src/generated/prisma --log-level=warning",
+    "setup:db": "tsx scripts/setup-db.ts",
+    "sync:teams": "tsx scripts/sync-teams.ts"
   },
   "dependencies": {
     "@chakra-ui/react": "^3.38.0",

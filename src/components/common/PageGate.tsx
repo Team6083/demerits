@@ -46,17 +46,19 @@ async function NoAccess() {
   } />;
 }
 
-/** For admin pages opened by someone who is not an admin. */
-async function AdminOnly() {
+/** For admin pages opened by someone who may not use them. */
+async function AdminOnly({ adminOnly }: { adminOnly: boolean }) {
   const t = await getTranslations("Common");
-  return <StatusPage icon={<LuShieldX />} title={t("adminOnlyTitle")} description={t("adminOnlyDescription")} />;
+  return <StatusPage icon={<LuShieldX />} title={t("adminOnlyTitle")} description={t(adminOnly ? "adminOnlyDescription" : "editorsOnlyDescription")} />;
 }
 
 /** Every page starts here: the viewer, or the page to show instead. */
-export async function pageViewer(options: { admin?: boolean } = {}): Promise<{ viewer: Viewer } | { page: ReactElement }> {
+/** `edit`: for admins and officers; `admin`: for admins only. */
+export async function pageViewer(options: { admin?: boolean; edit?: boolean } = {}): Promise<{ viewer: Viewer } | { page: ReactElement }> {
   const viewer = await getViewer();
   if (viewer === "signed_out") return { page: <SignInRequired /> };
   if (viewer === "no_access") return { page: <NoAccess /> };
-  if (options.admin && !viewer.isAdmin) return { page: <AdminOnly /> };
+  if (options.admin && !viewer.isAdmin) return { page: <AdminOnly adminOnly /> };
+  if (options.edit && !viewer.canEdit) return { page: <AdminOnly adminOnly={false} /> };
   return { viewer };
 }

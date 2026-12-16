@@ -6,6 +6,7 @@
  */
 
 import { parseTokenAlgorithms } from "./auth-roles";
+import { parseSyncRules, type SyncRule } from "./team-sync-rules";
 
 type Env = Record<string, string | undefined>;
 
@@ -45,8 +46,23 @@ export function getAdminRoles(env: Env = process.env): string[] {
   return parseCommaList(env.ADMIN_ROLES);
 }
 
+/** Roles of the team officers, who change records and members but not the rules. */
+export function getOfficerRoles(env: Env = process.env): string[] {
+  return parseCommaList(env.OFFICER_ROLES);
+}
+
 export function getAllowedRoles(env: Env = process.env): string[] {
   return parseCommaList(env.ALLOWED_ROLES);
+}
+
+/** TEAM_SYNC_RULES (see src/lib/team-sync-rules.ts); empty when unset, which turns the team sync off. */
+export function getTeamSyncRules(env: Env = process.env): SyncRule[] {
+  return parseSyncRules(env.TEAM_SYNC_RULES).rules;
+}
+
+/** The access token claim that lists the person's groups (`OIDC_GROUPS_CLAIM`, a dot path; default `groups`). */
+export function getGroupsClaim(env: Env = process.env): string {
+  return read(env, "OIDC_GROUPS_CLAIM") ?? "groups";
 }
 
 function isValidTimeZone(zone: string): boolean {
@@ -127,6 +143,9 @@ export function validateConfig(env: Env = process.env): { errors: string[]; warn
   if (allowedRoles.length === 0) {
     warnings.push("ALLOWED_ROLES is not set: everyone who can sign in to the realm can read every record");
   }
+  const syncRules = parseSyncRules(env.TEAM_SYNC_RULES);
+  errors.push(...syncRules.errors);
+
   const set = (name: string) => (read(env, name) ? "set" : "unset");
   const summary = [
     "config:",
@@ -137,7 +156,10 @@ export function validateConfig(env: Env = process.env): { errors: string[]; warn
     `AUTH_SECRET=${set("AUTH_SECRET")}`,
     `AUTH_URL=${authUrl ?? "unset"}`,
     `ADMIN_ROLES=${adminRoles.join(",") || "unset"}`,
+    `OFFICER_ROLES=${getOfficerRoles(env).join(",") || "unset"}`,
     `ALLOWED_ROLES=${allowedRoles.join(",") || "(no restriction: everyone who can sign in)"}`,
+    `TEAM_SYNC_RULES=${syncRules.rules.map((r) => `${r.match}=${r.team}`).join(",") || "(unset: teams are kept by hand only)"}`,
+    ...(syncRules.rules.some((r) => r.source === "group") ? [`OIDC_GROUPS_CLAIM=${getGroupsClaim(env)}`] : []),
     `ORG_NAME=${getOrgName(env) || "unset"}`,
     `TZ=${tz ?? `${getTimeZone()} (unset)`}`,
     `LOG_LEVEL=${getLogLevel(env)}`,

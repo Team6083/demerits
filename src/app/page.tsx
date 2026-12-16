@@ -19,7 +19,7 @@ export default async function OverviewPage() {
   const [data, link, admin] = await Promise.all([
     loadRecords(),
     loadAccountLink(viewer),
-    viewer.isAdmin ? loadAdminReminders() : null,
+    viewer.canEdit ? loadAdminReminders() : null,
   ]);
   const myId = link.status === "linked" ? link.memberId : null;
   const mine = myId ? data.summary.find((s) => s.id === myId) : undefined;
@@ -31,7 +31,7 @@ export default async function OverviewPage() {
       <SeasonNotice season={data.season} isCurrent={data.isCurrentSeason} />
       <OverviewReminders
         link={link}
-        showUnlinked={!viewer.isAdmin}
+        showUnlinked={!viewer.canEdit}
         points={mine && data.isCurrentSeason ? mine.outstandingPoints : null}
         settings={data.settings}
         penalties={myId ? await loadPenaltyReminders(myId) : []}
@@ -40,7 +40,7 @@ export default async function OverviewPage() {
         admin={admin}
       />
       <SummaryPanel rows={data.summary} settings={data.settings}
-        schedule={viewer.isAdmin ? { members: data.members, tasks: data.tasks, timeZone: data.timeZone } : undefined} />
+        schedule={viewer.canEdit ? { members: data.members, tasks: data.tasks, timeZone: data.timeZone } : undefined} />
     </Stack>
   );
 }

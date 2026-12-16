@@ -1,5 +1,5 @@
 // Pure helpers for turning Keycloak token claims into a flat role list and checking it against the
-// ADMIN_ROLES / ALLOWED_ROLES settings. Kept free of Auth.js and env access so it is easy to test.
+// ADMIN_ROLES / OFFICER_ROLES / ALLOWED_ROLES settings. Kept free of Auth.js and env access so it is easy to test.
 //
 // Role syntax: realm roles are written as-is ("officer"), client roles as "<client-id>:<role>".
 
@@ -27,15 +27,22 @@ export function extractRoles(payload: unknown): string[] {
   return [...roles];
 }
 
+/**
+ * Admins (the mentors) change everything; officers (captains, leads) change records and members but not the rules
+ * (choices, seasons, reminder settings) or account links. Both may always read; an empty ALLOWED_ROLES means no
+ * restriction on reading.
+ */
 export function evaluateAccess(
   userRoles: string[],
   adminRoles: string[],
   allowedRoles: string[],
-): { isAdmin: boolean; allowed: boolean } {
-  const isAdmin = userRoles.some((role) => adminRoles.includes(role));
-  // Admins are always allowed; an empty ALLOWED_ROLES means no restriction.
-  const allowed = isAdmin || allowedRoles.length === 0 || userRoles.some((role) => allowedRoles.includes(role));
-  return { isAdmin, allowed };
+  officerRoles: string[] = [],
+): { isAdmin: boolean; canEdit: boolean; allowed: boolean } {
+  const has = (list: string[]) => userRoles.some((role) => list.includes(role));
+  const isAdmin = has(adminRoles);
+  const canEdit = isAdmin || has(officerRoles);
+  const allowed = canEdit || allowedRoles.length === 0 || has(allowedRoles);
+  return { isAdmin, canEdit, allowed };
 }
 
 // Access token signature algorithms we accept. Asymmetric only: never none or HS*.

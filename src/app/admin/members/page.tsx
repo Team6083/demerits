@@ -9,7 +9,7 @@ import { toMemberDTO } from "@/lib/data/dto";
 import { listLinks, listMembers } from "@/lib/data/records";
 
 export default async function MembersAdminPage() {
-  const gate = await pageViewer({ admin: true });
+  const gate = await pageViewer({ edit: true });
   if ("page" in gate) return gate.page;
 
   const t = await getTranslations("Members");
@@ -21,7 +21,7 @@ export default async function MembersAdminPage() {
   return (
     <Stack gap={6}>
       <TitleBar title={t("title")} description={t("description")} />
-      <MembersAdminPanel members={members} accounts={accounts} />
+      <MembersAdminPanel members={members} accounts={accounts} canUnlink={gate.viewer.isAdmin} />
     </Stack>
   );
 }

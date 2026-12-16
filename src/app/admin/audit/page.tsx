@@ -11,7 +11,7 @@ import { listAudit, listMembers, OBJECT_TYPES, type ObjectType } from "@/lib/dat
 const PAGE_SIZE = 50;
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ page?: string; type?: string }> }) {
-  const gate = await pageViewer({ admin: true });
+  const gate = await pageViewer({ edit: true });
   if ("page" in gate) return gate.page;
 
   const params = await searchParams;
