@@ -8,7 +8,10 @@ export type Viewer = {
   /** `email` when the identity provider verified it, else null. */
   verifiedEmail: string | null;
   image: string | null;
+  /** Admins (ADMIN_ROLES): everything, including the rules and account links. */
   isAdmin: boolean;
+  /** Admins and officers (OFFICER_ROLES): records and members. */
+  canEdit: boolean;
 };
 
 /**
@@ -26,6 +29,7 @@ export async function getViewer(): Promise<Viewer | "signed_out" | "no_access"> 
     verifiedEmail: session.user.verifiedEmail ?? null,
     image: session.user.image ?? null,
     isAdmin: session.user.isAdmin,
+    canEdit: session.user.canEdit,
   };
 }
 
@@ -33,10 +37,10 @@ export async function getViewer(): Promise<Viewer | "signed_out" | "no_access"> 
  * For server actions that change data: every action checks for itself, never relying on the page that showed the
  * button. Returns the actor recorded in the audit log, or the failure to return.
  */
-export async function requireAdminActor(): Promise<{ actor: string } | ActionFailure> {
+export async function requireEditor(adminOnly: boolean): Promise<{ actor: string } | ActionFailure> {
   const session = await auth();
   if (!session?.user) return fail("unauthenticated");
   if (!session.user.allowed) return fail("missing_role");
-  if (!session.user.isAdmin) return fail("forbidden");
+  if (!(adminOnly ? session.user.isAdmin : session.user.canEdit)) return fail("forbidden");
   return { actor: session.user.email ?? session.user.id ?? "unknown" };
 }

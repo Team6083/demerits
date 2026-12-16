@@ -6,14 +6,18 @@ import { getToken } from "next-auth/jwt";
 import Keycloak from "next-auth/providers/keycloak";
 
 import { evaluateAccess, extractRoles, parseTokenAlgorithms } from "./lib/auth-roles";
-import { getAdminRoles, getAllowedRoles } from "./lib/config";
+import { getAdminRoles, getAllowedRoles, getGroupsClaim, getOfficerRoles } from "./lib/config";
+import { syncTeamsQuietly } from "./lib/data/team-sync";
 import { logger } from "./lib/logger";
 import { shareRecent } from "./lib/share-recent";
+import { readGroups } from "./lib/team-sync-rules";
 
 declare module "next-auth" {
   interface Session {
     user: {
       isAdmin: boolean;
+      /** Admins and officers: may change records and members. */
+      canEdit: boolean;
       allowed: boolean;
       roles: string[];
       /** `email` when the identity provider verified it; only a verified email links the account to a member. */
@@ -49,9 +53,9 @@ class InvalidTokenError extends Error {}
 
 /**
  * Verifies an access token obtained over the back channel (signature from the issuer's JWKS, `iss`, `exp`, `azp`
- * equal to our client id, and `sub`) and returns its subject and roles.
+ * equal to our client id, and `sub`) and returns its subject, roles and groups (null when it has no groups claim).
  */
-async function verifyAccessToken(accessToken: string): Promise<{ sub: string; roles: string[] }> {
+async function verifyAccessToken(accessToken: string): Promise<{ sub: string; roles: string[]; groups: string[] | null }> {
   // Refetches on an unknown kid at most once a minute, process-wide.
   jwks ??= createRemoteJWKSet(new URL(`${keycloakIssuer()}/protocol/openid-connect/certs`), {
     cooldownDuration: 60_000,
@@ -65,7 +69,7 @@ async function verifyAccessToken(accessToken: string): Promise<{ sub: string; ro
     });
     if (payload.azp !== clientId()) throw new InvalidTokenError("azp does not match the client id");
     if (typeof payload.sub !== "string" || !payload.sub) throw new InvalidTokenError("missing sub");
-    return { sub: payload.sub, roles: extractRoles(payload) };
+    return { sub: payload.sub, roles: extractRoles(payload), groups: readGroups(payload, getGroupsClaim()) };
   } catch (error) {
     if (error instanceof InvalidTokenError || error instanceof joseErrors.JOSEError && !(error instanceof joseErrors.JWKSTimeout)) {
       throw error instanceof InvalidTokenError ? error : new InvalidTokenError(error.code);
@@ -75,7 +79,7 @@ async function verifyAccessToken(accessToken: string): Promise<{ sub: string; ro
 }
 
 function accessFor(roles: string[]) {
-  return evaluateAccess(roles, getAdminRoles(), getAllowedRoles());
+  return evaluateAccess(roles, getAdminRoles(), getAllowedRoles(), getOfficerRoles());
 }
 
 type RefreshedTokens = { access_token: string; expires_in: number; refresh_token?: string; id_token?: string };
@@ -132,12 +136,15 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
     async jwt({ token, account, trigger, profile }) {
       if (trigger === "signIn" && account) {
-        const { sub, roles } = await verifyAccessToken(account.access_token!);
+        const { sub, roles, groups } = await verifyAccessToken(account.access_token!);
+        const emailVerified = profile?.email_verified === true;
+        await syncTeamsQuietly({ accountId: sub, accountName: token.name ?? token.email ?? sub,
+          email: emailVerified ? token.email ?? null : null, groups, roles });
         return {
           ...token,
           sub,
           roles,
-          emailVerified: profile?.email_verified === true,
+          emailVerified,
           accessToken: account.access_token,
           accessTokenExpiresAt: account.expires_at,
           refreshToken: account.refresh_token,
@@ -151,7 +158,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
       try {
         const tokens = await refreshTokensOnce(token.refreshToken);
-        const { sub, roles } = await verifyAccessToken(tokens.access_token);
+        const { sub, roles, groups } = await verifyAccessToken(tokens.access_token);
         if (sub !== token.sub) {
           logger.warn("ending session: refreshed token belongs to another subject");
           return null;
@@ -160,6 +167,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           logger.info("ending session: user no longer has a role in ALLOWED_ROLES");
           return null;
         }
+        // Teams follow Keycloak groups within one access token lifetime, like roles.
+        await syncTeamsQuietly({ accountId: sub, accountName: token.name ?? token.email ?? sub,
+          email: token.emailVerified === true ? token.email ?? null : null, groups, roles });
         return {
           ...token,
           roles,
@@ -184,8 +194,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     session({ session, token }) {
       // Roles are re-evaluated against the current settings on every request.
       const roles = token.roles ?? [];
-      const { isAdmin, allowed } = accessFor(roles);
-      session.user = { ...session.user, id: token.sub ?? "", roles, isAdmin, allowed,
+      const { isAdmin, canEdit, allowed } = accessFor(roles);
+      session.user = { ...session.user, id: token.sub ?? "", roles, isAdmin, canEdit, allowed,
         verifiedEmail: token.emailVerified === true ? token.email ?? null : null };
       return session;
     },

@@ -1,14 +1,18 @@
 # Demerits
 
-Demerits keeps a team's violation and penalty records. A violation adds points to a member; a penalty (a task
+Demerits keeps a club's violation and penalty records, one system for all its teams. A violation adds points to a member; a penalty (a task
 such as cleaning the workshop) clears points once it is completed. The overview shows, for every member, the points
 received, the points already scheduled or completed as penalties, and the points still outstanding.
 
 - Everyone with a role in `ALLOWED_ROLES` can read every record.
-- Only people with a role in `ADMIN_ROLES` can add, change or delete records, members and the lists of reasons and
-  penalty tasks.
+- People with a role in `OFFICER_ROLES` (captains, leads) and `ADMIN_ROLES` (mentors) add, change and delete
+  records and members. Only admins change the rules: the lists of reasons and penalty tasks, seasons and reminder
+  thresholds, and only they unlink sign-in accounts.
+- Records belong to people, not teams: everyone follows the same rules, thresholds and seasons, and one numbering.
+  Members carry the teams they are on (FRC 6083, FTC…) as labels for finding them; with `TEAM_SYNC_RULES` the labels
+  and who is still on a team follow their Keycloak groups (see [docs/keycloak.md](docs/keycloak.md#6-teams-from-groups-optional)).
 - Every change is recorded in an audit log (who, what, when, which fields changed from what to what), which admins
-  read on the Change log page.
+  and officers read on the Change log page.
 - Points are counted per season. An admin starts a new season with a name and a start day; records dated from then
   on belong to it, so everyone starts again from zero. Earlier seasons stay readable through the season picker. The
   first season also takes every record dated before it, and without any season all records count together.
@@ -57,6 +61,7 @@ Requirements: Node.js matching `engines` in `package.json` (26), and MongoDB run
    AUTH_KEYCLOAK_ID=demerits-web
    AUTH_KEYCLOAK_SECRET=...
    ADMIN_ROLES=...
+   OFFICER_ROLES=...
    ALLOWED_ROLES=...
    TZ=Asia/Taipei
    ```
@@ -94,8 +99,9 @@ One-off jobs run from the same image as the app, with the same settings:
 
 | Job | Command | When |
 | --- | --- | --- |
-| Create indexes | `node dist/setup-db.cjs` | Once per database before first use, and after a release whose notes say so. Safe to run again. |
+| Prepare the database | `node dist/setup-db.cjs` | Once per database before first use, and after every release: creates the indexes and fills in new fields. Safe to run again. |
 | Import the spreadsheet | `node dist/import-xlsx.cjs <file.xlsx> [--dry-run] [--replace]` | Once, to move from the spreadsheet. |
+| Sync teams from Keycloak | `node dist/sync-teams.cjs` | On a schedule (e.g. a nightly CronJob) when `TEAM_SYNC_RULES` is set, so people who stopped signing in follow their groups too. Needs `TEAM_SYNC_CLIENT_ID` / `TEAM_SYNC_CLIENT_SECRET`; see [docs/keycloak.md](docs/keycloak.md#scheduled-sync). |
 
 For example, with Docker:
 
@@ -105,7 +111,7 @@ docker run --rm --env-file .env -v "$PWD/records.xlsx:/data/records.xlsx:ro" \
   ghcr.io/team6083/demerits:latest node dist/import-xlsx.cjs /data/records.xlsx --dry-run
 ```
 
-From a checkout, the same jobs are `npm run setup:db` and `npm run import:xlsx -- <file.xlsx>`.
+From a checkout, the same jobs are `npm run setup:db`, `npm run import:xlsx -- <file.xlsx>` and `npm run sync:teams`.
 
 ### Importing the spreadsheet
 

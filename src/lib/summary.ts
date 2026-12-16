@@ -1,7 +1,7 @@
 // Points per member, the way the original spreadsheet's summary sheet computed them:
 //   outstanding = violation points − points of scheduled penalties − points of completed penalties
 
-export type SummaryMember = { id: string; name: string; position: string | null; group: string | null; active: boolean };
+export type SummaryMember = { id: string; name: string; position: string | null; group: string | null; teams: string[]; active: boolean };
 export type SummaryViolation = { memberId: string; points: number };
 export type SummaryPenalty = { memberId: string; points: number; completed: boolean };
 

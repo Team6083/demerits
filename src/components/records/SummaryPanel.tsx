@@ -42,6 +42,7 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
 
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("");
+  const [team, setTeam] = useState("");
   const [warnedOnly, setWarnedOnly] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -49,14 +50,16 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
   const [scheduling, setScheduling] = useState<MemberSummary | null>(null);
 
   const groups = useMemo(() => [...new Set(rows.map((r) => r.group).filter((g): g is string => !!g))].sort(), [rows]);
+  const teams = useMemo(() => [...new Set(rows.flatMap((r) => r.teams))].sort(), [rows]);
 
   const filtered = rows.filter((r) =>
     (showInactive || r.active)
-    && matchesSearch(search, r.name, r.group, r.position)
+    && matchesSearch(search, r.name, r.group, r.position, ...r.teams)
     && (!group || r.group === group)
+    && (!team || r.teams.includes(team))
     && (!warnedOnly || r.outstandingPoints >= settings.warnPoints));
   const totals = totalsOf(filtered);
-  const activeCount = [group, warnedOnly, showInactive].filter(Boolean).length;
+  const activeCount = [group, team, warnedOnly, showInactive].filter(Boolean).length;
 
   const owing = filtered.filter((r) => r.outstandingPoints > 0);
   const canFold = owing.length > 0 && owing.length < filtered.length && !search.trim();
@@ -85,6 +88,7 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
       sortValue: (r) => r.outstandingPoints,
       numeric: true,
     },
+    ...(teams.length > 0 ? [{ key: "teams", header: t("columns.teams"), cell: (r: MemberSummary) => r.teams.join("、") || null, sortValue: (r: MemberSummary) => r.teams.join(",") }] : []),
     { key: "group", header: t("columns.group"), cell: (r) => r.group, sortValue: (r) => r.group },
     { key: "position", header: t("columns.position"), cell: (r) => r.position, sortValue: (r) => r.position, priority: "secondary" },
     { key: "violations", header: t("columns.violationPoints"), cell: (r) => r.violationPoints, sortValue: (r) => r.violationPoints, numeric: true },
@@ -127,9 +131,21 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
       <FilterBar
         search={{ value: search, onChange: setSearch, placeholder: t("searchPlaceholder") }}
         activeCount={activeCount}
-        onClear={() => { setGroup(""); setWarnedOnly(false); setShowInactive(false); }}
+        onClear={() => { setGroup(""); setTeam(""); setWarnedOnly(false); setShowInactive(false); }}
       >
         <Stack gap={3} minW="14rem">
+          {teams.length > 0 && (
+            <Field.Root>
+              <Field.Label>{t("columns.teams")}</Field.Label>
+              <NativeSelect.Root size="sm">
+                <NativeSelect.Field value={team} onChange={(e) => setTeam(e.target.value)}>
+                  <option value="">{tc("all")}</option>
+                  {teams.map((name) => <option key={name} value={name}>{name}</option>)}
+                </NativeSelect.Field>
+                <NativeSelect.Indicator />
+              </NativeSelect.Root>
+            </Field.Root>
+          )}
           <Field.Root>
             <Field.Label>{t("columns.group")}</Field.Label>
             <NativeSelect.Root size="sm">
@@ -183,7 +199,7 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
               </HStack>
             </HStack>
             <Text textStyle="xs" color="fg.muted" mt={1}>
-              {[r.group, t("phoneLine", { violations: r.violationPoints, scheduled: r.scheduledPoints, completed: r.completedPoints })].filter(Boolean).join(" · ")}
+              {[r.teams.join("、"), r.group, t("phoneLine", { violations: r.violationPoints, scheduled: r.scheduledPoints, completed: r.completedPoints })].filter(Boolean).join(" · ")}
             </Text>
           </Box>
         ))}

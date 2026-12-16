@@ -144,6 +144,7 @@ export function MemberDialog(props: Open & { member?: MemberDTO; email?: string 
       name: formText(form, "name"),
       position: formText(form, "position"),
       group: formText(form, "group"),
+      teams: formText(form, "teams"),
       note: formText(form, "note"),
       active: form.get("active") === "true",
       email: formText(form, "email"),
@@ -165,6 +166,8 @@ export function MemberDialog(props: Open & { member?: MemberDTO; email?: string 
           <TextField name="position" label={t("fields.position")} error={fieldError("position")} defaultValue={member?.position} maxLength={50}
             helper={t("positionHelp")} />
         </SimpleGrid>
+        <TextField name="teams" label={t("fields.teams")} error={fieldError("teams")} defaultValue={member?.teams.join(", ")} maxLength={300}
+          helper={t(member?.synced ? "teamsSyncedHelp" : "teamsHelp")} />
         <TextField name="email" type="email" label={t("fields.email")} error={fieldError("email")} defaultValue={email} maxLength={254}
           helper={t("emailHelp")} />
         <NoteField name="note" label={tc("note")} error={fieldError("note")} defaultValue={member?.note} />

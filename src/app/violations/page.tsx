@@ -21,7 +21,7 @@ export default async function ViolationsPage() {
     <Stack gap={6}>
       <TitleBar title={t("title")} description={t("description")} end={<SeasonPicker seasons={data.seasons} selectedId={data.season?.id ?? null} />} />
       <SeasonNotice season={data.season} isCurrent={data.isCurrentSeason} />
-      <ViolationsPanel rows={data.violations} members={data.members} reasons={data.reasons} timeZone={data.timeZone} isAdmin={viewer.isAdmin}
+      <ViolationsPanel rows={data.violations} members={data.members} reasons={data.reasons} timeZone={data.timeZone} isAdmin={viewer.canEdit}
         newIds={data.newIds} />
     </Stack>
   );
