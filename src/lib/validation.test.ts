@@ -21,7 +21,7 @@ describe("parseMemberInput", () => {
       const result = parseMemberInput({ name: "Alex", teams: value });
       return result.ok ? result.value.teams : result.fields;
     };
-    expect(teams("FRC 6083, FTC、FRC 6083 ,")).toEqual(["FRC 6083", "FTC"]);
+    expect(teams("FTC, FRC 6083、FRC 6083 ,")).toEqual(["FRC 6083", "FTC"]);
     expect(teams(["FRC 6083", " "])).toEqual(["FRC 6083"]);
     expect(teams([1])).toEqual([{ field: "teams", code: "invalid" }]);
     expect(teams("x".repeat(51))).toEqual([{ field: "teams", code: "too_long" }]);

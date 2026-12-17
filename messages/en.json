@@ -64,7 +64,8 @@
     "notFoundDescription": "This page or record does not exist, or it was deleted.",
     "home": "Back to overview",
     "new": "New",
-    "editorsOnlyDescription": "Only admins and officers can use this page; ask them if something needs changing."
+    "editorsOnlyDescription": "Only admins and officers can use this page; ask them if something needs changing.",
+    "listJoin": ", "
   },
   "Errors": {
     "codes": {

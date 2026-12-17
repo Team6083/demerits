@@ -22,6 +22,7 @@ describe("createKeycloakAdmin", () => {
       if (url.endsWith("/protocol/openid-connect/token")) return json({ access_token: "t", expires_in: 60 });
       const path = url.replace("https://sso.example.test/admin/realms/team", "");
       if (path.startsWith("/clients?")) return json([{ id: "app-uuid" }]);
+      if (path === "/users/count") return json(Object.keys(users).length);
       const [, , id, ...rest] = path.split("?")[0].split("/");
       const user = users[id];
       if (!user) return json({ error: "not found" }, 404);
@@ -47,6 +48,21 @@ describe("createKeycloakAdmin", () => {
     const admin = createKeycloakAdmin(settings, fetchImpl);
     expect(await admin.claimsOf("gone", rules("/teams/*=$1"), [])).toBeNull();
     expect(await admin.claimsOf("off", rules("/teams/*=$1"), [])).toBeNull();
+  });
+
+  it("refuses an issuer that is not a realm URL, and copes with a trailing slash", async () => {
+    expect(() => createKeycloakAdmin({ ...settings, issuer: "https://sso.example.test/team" })).toThrow(/realm URL/);
+    const { fetchImpl, calls } = fakeKeycloak({ u1: { enabled: true, groups: [], realm: [], app: [] } });
+    const admin = createKeycloakAdmin({ ...settings, issuer: "https://sso.example.test/realms/team/" }, fetchImpl);
+    await admin.check();
+    expect(calls.filter((c) => c.includes("//users") || c.includes("team//"))).toEqual([]);
+  });
+
+  it("stops when the admin API does not answer for the realm, instead of reading everyone as deleted", async () => {
+    const fetchImpl = (async (url: string) => url.endsWith("/token")
+      ? new Response(JSON.stringify({ access_token: "t", expires_in: 60 }))
+      : new Response("{}", { status: 404 })) as typeof fetch;
+    await expect(createKeycloakAdmin(settings, fetchImpl).check()).rejects.toThrow(/not found/);
   });
 
   it("asks only what the rules need, with one token", async () => {

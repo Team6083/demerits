@@ -38,7 +38,7 @@ export default function MembersAdminPanel({ members, accounts, canUnlink }: { me
       cell: (m) => <Link asChild><NextLink href={`/members/${m.id}`}>{m.name}</NextLink></Link>,
       sortValue: (m) => m.name,
     },
-    { key: "teams", header: t("fields.teams"), cell: (m) => m.teams.join("、") || null, sortValue: (m) => m.teams.join(",") },
+    { key: "teams", header: t("fields.teams"), cell: (m) => m.teams.join(tc("listJoin")) || null, sortValue: (m) => m.teams.join(",") },
     { key: "group", header: t("fields.group"), cell: (m) => m.group, sortValue: (m) => m.group },
     { key: "position", header: t("fields.position"), cell: (m) => m.position, sortValue: (m) => m.position },
     {

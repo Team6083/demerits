@@ -20,8 +20,9 @@ npm run build:jobs
   same keys.
 - A new setting goes through `src/lib/config.ts` (checked at startup) and is documented in
   [docs/configuration.md](docs/configuration.md).
-- A change to the indexes in `prisma/schema.prisma` also goes in `scripts/db-indexes.ts` (a test compares them), and
-  its release notes say to run `node dist/setup-db.cjs`.
+- A change to the indexes in `prisma/schema.prisma` also goes in `scripts/db-indexes.ts` (a test compares them). A new
+  required field on existing documents is filled in by `scripts/setup-db.ts`: Prisma cannot read documents without
+  it. Release notes then say to run `node dist/setup-db.cjs` before the new version starts.
 - Never commit real names or records: use made-up names in tests, fixtures and screenshots. Keep organisation
   names, domains and server addresses out of the code; they are settings.
 - Repository text (code, comments, docs, commit messages) is in English.

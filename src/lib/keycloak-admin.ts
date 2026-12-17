@@ -23,15 +23,24 @@ export function clientsInRules(rules: SyncRule[]): { clients: string[]; unsuppor
   return { clients: [...clients], unsupported };
 }
 
+/** How long one call to Keycloak may take, so a stalled answer cannot hang the scheduled job. */
+const TIMEOUT_MS = 15_000;
+
 export function createKeycloakAdmin(settings: KeycloakAdminSettings, fetchImpl: typeof fetch = fetch) {
-  const adminBase = settings.issuer.replace("/realms/", "/admin/realms/");
+  // A wrong address would make every user look deleted (404), so anything but a realm URL is refused up front.
+  const issuer = settings.issuer.replace(/\/+$/, "");
+  if (!/^https?:\/\/[^/]+(\/.*)?\/realms\/[^/]+$/.test(issuer)) {
+    throw new Error(`AUTH_KEYCLOAK_ISSUER does not look like a Keycloak realm URL: ${issuer}`);
+  }
+  const adminBase = issuer.replace(/\/realms\/([^/]+)$/, "/admin/realms/$1");
   let token: { value: string; expiresAt: number } | null = null;
   const clientUuids = new Map<string, string | null>();
 
   async function accessToken() {
     if (token && Date.now() < token.expiresAt - 10_000) return token.value;
-    const response = await fetchImpl(`${settings.issuer}/protocol/openid-connect/token`, {
+    const response = await fetchImpl(`${issuer}/protocol/openid-connect/token`, {
       method: "POST",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       body: new URLSearchParams({ grant_type: "client_credentials", client_id: settings.clientId, client_secret: settings.clientSecret }),
     });
     if (!response.ok) throw new Error(`Keycloak refused the sync client's credentials (${response.status})`);
@@ -41,7 +50,10 @@ export function createKeycloakAdmin(settings: KeycloakAdminSettings, fetchImpl: 
   }
 
   async function get<T>(path: string): Promise<T | null> {
-    const response = await fetchImpl(`${adminBase}${path}`, { headers: { authorization: `Bearer ${await accessToken()}` } });
+    const response = await fetchImpl(`${adminBase}${path}`, {
+      headers: { authorization: `Bearer ${await accessToken()}` },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`Keycloak admin API ${response.status} for ${path.split("?")[0].replace(/[0-9a-f-]{36}/g, ":id")}`);
     return response.json() as Promise<T>;
@@ -53,6 +65,15 @@ export function createKeycloakAdmin(settings: KeycloakAdminSettings, fetchImpl: 
       clientUuids.set(clientId, found?.[0]?.id ?? null);
     }
     return clientUuids.get(clientId)!;
+  }
+
+  /**
+   * Checks the admin API answers for this realm with the sync client's rights before any user is read, so a wrong
+   * address or missing rights stop the job instead of making every user look deleted.
+   */
+  async function check() {
+    const count = await get<number>("/users/count");
+    if (typeof count !== "number") throw new Error("Keycloak admin API not found for this realm: check AUTH_KEYCLOAK_ISSUER");
   }
 
   /** A user's group paths and (with `clients`) roles, including those from composite roles and groups. */
@@ -76,5 +97,5 @@ export function createKeycloakAdmin(settings: KeycloakAdminSettings, fetchImpl: 
     return { groups, roles };
   }
 
-  return { claimsOf };
+  return { check, claimsOf };
 }

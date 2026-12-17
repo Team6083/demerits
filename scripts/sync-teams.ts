@@ -7,7 +7,8 @@
 //   node dist/sync-teams.cjs          (in the image)
 //   npm run sync:teams                (from a checkout)
 //
-// An account Keycloak cannot be asked about is skipped and left as it is; the job then exits with status 1.
+// It stops before changing anything if Keycloak's admin API does not answer for the realm. An account that cannot be
+// synced (Keycloak or the database failing for it) is skipped and left as it is; the job then exits with status 1.
 
 import { getTeamSyncRules } from "../src/lib/config";
 import { syncTeams } from "../src/lib/data/team-sync";
@@ -35,22 +36,23 @@ async function main() {
     clientSecret: process.env.TEAM_SYNC_CLIENT_SECRET!.trim(),
   });
 
+  await admin.check();
+
   const links = await prisma.accountLink.findMany({ orderBy: { createdAt: "asc" } });
   let synced = 0;
   let gone = 0;
   let failed = 0;
+  // One account failing (Keycloak or the database) skips only that account.
   for (const link of links) {
-    let claims;
     try {
-      claims = await admin.claimsOf(link.accountId, rules, clients);
+      const claims = await admin.claimsOf(link.accountId, rules, clients);
+      await syncTeams({ accountId: link.accountId, accountName: link.accountName, email: null, groups: claims?.groups ?? [], roles: claims?.roles ?? [] }, rules);
+      if (!claims) gone++;
+      synced++;
     } catch (error) {
       failed++;
       console.error(`Skipped an account: ${error instanceof Error ? error.message : "unknown error"}`);
-      continue;
     }
-    if (!claims) gone++;
-    await syncTeams({ accountId: link.accountId, accountName: link.accountName, email: null, groups: claims?.groups ?? [], roles: claims?.roles ?? [] }, rules);
-    synced++;
   }
   console.log(`Team sync: ${synced} accounts checked (${gone} deleted or disabled in Keycloak), ${failed} skipped.`);
   if (failed > 0) process.exitCode = 1;

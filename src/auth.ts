@@ -89,6 +89,10 @@ type RefreshedTokens = { access_token: string; expires_in: number; refresh_token
 const globalForRefresh = globalThis as { demeritsShareRefresh?: ReturnType<typeof shareRecent<RefreshedTokens>> };
 const shareRefresh = globalForRefresh.demeritsShareRefresh ??= shareRecent<RefreshedTokens>(60_000);
 
+// The proxy and the page both see the same refresh (see above): sync the person's teams once for it, not per caller.
+const globalForSync = globalThis as { demeritsShareSync?: ReturnType<typeof shareRecent<void>> };
+const shareSync = globalForSync.demeritsShareSync ??= shareRecent<void>(60_000);
+
 async function sha256(text: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Buffer.from(digest).toString("base64url");
@@ -138,7 +142,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (trigger === "signIn" && account) {
         const { sub, roles, groups } = await verifyAccessToken(account.access_token!);
         const emailVerified = profile?.email_verified === true;
-        await syncTeamsQuietly({ accountId: sub, accountName: token.name ?? token.email ?? sub,
+        await syncTeamsQuietly({ accountId: sub, accountName: token.name || token.email || sub,
           email: emailVerified ? token.email ?? null : null, groups, roles });
         return {
           ...token,
@@ -168,8 +172,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           return null;
         }
         // Teams follow Keycloak groups within one access token lifetime, like roles.
-        await syncTeamsQuietly({ accountId: sub, accountName: token.name ?? token.email ?? sub,
-          email: token.emailVerified === true ? token.email ?? null : null, groups, roles });
+        await shareSync(await sha256(tokens.access_token), () => syncTeamsQuietly({ accountId: sub, accountName: token.name || token.email || sub,
+          email: token.emailVerified === true ? token.email ?? null : null, groups, roles }));
         return {
           ...token,
           roles,

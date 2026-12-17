@@ -61,7 +61,8 @@ class Checker {
       this.error(field, "invalid");
       return [];
     }
-    const names = [...new Set((items as string[]).map((item) => item.trim()).filter(Boolean))];
+    // Sorted, as the Keycloak team sync stores them, so the order typed makes no change of its own.
+    const names = [...new Set((items as string[]).map((item) => item.trim()).filter(Boolean))].sort();
     if (names.length > opts.maxItems || names.some((name) => name.length > opts.max)) this.error(field, "too_long");
     return names;
   }
