@@ -30,7 +30,7 @@ export function createKeycloakAdmin(settings: KeycloakAdminSettings, fetchImpl: 
   // A wrong address would make every user look deleted (404), so anything but a realm URL is refused up front.
   const issuer = settings.issuer.replace(/\/+$/, "");
   if (!/^https?:\/\/[^/]+(\/.*)?\/realms\/[^/]+$/.test(issuer)) {
-    throw new Error(`AUTH_KEYCLOAK_ISSUER does not look like a Keycloak realm URL: ${issuer}`);
+    throw new Error("AUTH_KEYCLOAK_ISSUER does not look like a Keycloak realm URL (https://<host>/realms/<realm>)");
   }
   const adminBase = issuer.replace(/\/realms\/([^/]+)$/, "/admin/realms/$1");
   let token: { value: string; expiresAt: number } | null = null;
