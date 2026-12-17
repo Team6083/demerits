@@ -1,10 +1,12 @@
-// Creates the database's indexes, the same ones `npx prisma db push` would, from the app image (no prisma CLI there):
+// Creates the database's indexes, the same ones `npx prisma db push` would, from the app image (no prisma CLI there),
+// and fills in fields added since the data was written:
 //
 //   node dist/setup-db.cjs          (in the image)
 //   npm run setup:db                (from a checkout; `npx prisma db push` works too)
 //
-// Safe to run again: existing indexes with the same definition are left as they are. Run it once per database
-// before first use, and again after a release that changes the indexes.
+// Safe to run again: existing indexes with the same definition are left as they are, and fields already there are
+// not touched. Run it once per database before first use, and for every release before the new version starts: the
+// new version cannot read members without the fields filled in here, and the old one ignores them.
 
 import { INDEXES } from "./db-indexes";
 import { PrismaClient } from "../src/generated/prisma";
@@ -21,6 +23,16 @@ async function main() {
       console.log(`${collection}: ${indexes.map((index) => index.name).join(", ")}`);
     }
     console.log("Indexes are in place.");
+
+    // Members written before the team labels and the Keycloak team sync.
+    await prisma.$runCommandRaw({
+      update: "Member",
+      updates: [
+        { q: { teams: { $exists: false } }, u: { $set: { teams: [] } }, multi: true },
+        { q: { synced: { $exists: false } }, u: { $set: { synced: false } }, multi: true },
+      ],
+    });
+    console.log("Fields are filled in.");
   } finally {
     await prisma.$disconnect();
   }

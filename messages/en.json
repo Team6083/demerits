@@ -58,22 +58,25 @@
     "active": "Active",
     "inactive": "Inactive",
     "checkFields": "Some fields need fixing; see the messages above.",
-    "adminOnlyTitle": "Admins only",
-    "adminOnlyDescription": "Only admins can use this page. Ask an admin if something needs changing.",
+    "adminOnlyTitle": "No permission",
+    "adminOnlyDescription": "Only admins (mentors) can use this page.",
     "notFoundTitle": "Page not found",
     "notFoundDescription": "This page or record does not exist, or it was deleted.",
     "home": "Back to overview",
-    "new": "New"
+    "new": "New",
+    "editorsOnlyDescription": "Only admins and officers can use this page; ask them if something needs changing.",
+    "listJoin": ", "
   },
   "Errors": {
     "codes": {
       "unauthenticated": "Your session has ended. Reload the page and sign in again.",
-      "forbidden": "Only admins can make changes.",
+      "forbidden": "You may not do this. Admins and officers manage records and members; only admins change choices, seasons, reminder settings and account links.",
       "missing_role": "You no longer have access to this app.",
       "invalid_request": "Some of the values are not valid.",
       "not_found": "This record no longer exists. Reload the page.",
       "version_conflict": "Someone else changed this record in the meantime. Reload the page and try again.",
-      "internal_error": "Something went wrong. Try again in a moment."
+      "internal_error": "Something went wrong. Try again in a moment.",
+      "managed_by_sync": "This member was added from their Keycloak groups and would come back at their next sign-in. Take them out of the team groups in Keycloak and they are marked as left."
     },
     "blocked_by_dependency": "This member cannot be deleted while {list} still name them. Mark them inactive instead.",
     "blockers": {
@@ -107,7 +110,8 @@
       "violationPoints": "Points",
       "scheduled": "Scheduled",
       "completed": "Completed",
-      "outstanding": "Outstanding"
+      "outstanding": "Outstanding",
+      "teams": "Teams"
     },
     "stats": {
       "violationPoints": "Violation points",
@@ -227,14 +231,19 @@
       "status": "Status",
       "active": "Active (can receive new records)",
       "email": "Email",
-      "account": "Sign-in account"
+      "account": "Sign-in account",
+      "teams": "Teams"
     },
     "emailHelp": "Their email in the team's sign-in system. Signing in with it links the account to this member. Only admins see it.",
     "linked": "Linked: {name}",
     "notSignedIn": "Not signed in yet",
     "unlink": "Unlink account",
     "unlinkTitle": "Unlink this account?",
-    "unlinkMessage": "{name} will no longer be linked to account \"{account}\". The next account to sign in with the member's email is linked instead."
+    "unlinkMessage": "{name} will no longer be linked to account \"{account}\". The next account to sign in with the member's email is linked instead.",
+    "teamsHelp": "Separate several with commas, e.g. FRC 6083, FTC. Only for sorting and filtering; points are the same for everyone.",
+    "teamsSyncedHelp": "This member's teams come from their Keycloak groups and are updated at every sign-in, so changes here get overwritten.",
+    "synced": "Keycloak",
+    "syncedHelp": "Added from their Keycloak groups; their teams and status follow the groups. To remove them, change their groups in Keycloak."
   },
   "Choices": {
     "title": "Lists",
@@ -275,7 +284,7 @@
   },
   "Audit": {
     "title": "Change log",
-    "description": "Who added, changed or deleted what, and when. Only admins see this page.",
+    "description": "Who added, changed or deleted what, and when. Only admins and officers see this page.",
     "filter": "Record type",
     "allTypes": "All types",
     "count": "{count} entries",
@@ -343,8 +352,11 @@
       "warnPoints": "Warning threshold",
       "alertPoints": "Alert threshold",
       "dueSoonDays": "Days of notice",
-      "email": "Email"
-    }
+      "email": "Email",
+      "teams": "Teams",
+      "synced": "In a team through Keycloak"
+    },
+    "syncActor": "Keycloak group sync"
   },
   "Reminders": {
     "alertTitle": "{points} outstanding points",

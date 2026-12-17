@@ -12,8 +12,19 @@ describe("parseMemberInput", () => {
   it("accepts a minimal member and defaults to active", () => {
     expect(parseMemberInput({ name: "Alex" })).toEqual({
       ok: true,
-      value: { name: "Alex", position: null, group: null, note: null, active: true, email: null },
+      value: { name: "Alex", position: null, group: null, teams: [], note: null, active: true, email: null },
     });
+  });
+
+  it("reads teams from a list or from text separated by commas", () => {
+    const teams = (value: unknown) => {
+      const result = parseMemberInput({ name: "Alex", teams: value });
+      return result.ok ? result.value.teams : result.fields;
+    };
+    expect(teams("FTC, FRC 6083、FRC 6083 ,")).toEqual(["FRC 6083", "FTC"]);
+    expect(teams(["FRC 6083", " "])).toEqual(["FRC 6083"]);
+    expect(teams([1])).toEqual([{ field: "teams", code: "invalid" }]);
+    expect(teams("x".repeat(51))).toEqual([{ field: "teams", code: "too_long" }]);
   });
 
   it("keeps an email in lower case and refuses one that is not an address", () => {

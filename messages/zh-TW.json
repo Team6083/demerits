@@ -58,22 +58,25 @@
     "active": "在隊",
     "inactive": "已離隊",
     "checkFields": "有欄位需要修正，請看上方的提示。",
-    "adminOnlyTitle": "只有管理員可以使用",
-    "adminOnlyDescription": "只有管理員可以使用這一頁，需要修改資料請找管理員。",
+    "adminOnlyTitle": "沒有權限",
+    "adminOnlyDescription": "只有管理員（mentor）可以使用這一頁。",
     "notFoundTitle": "找不到這個頁面",
     "notFoundDescription": "這個頁面或紀錄不存在，或已經被刪除。",
     "home": "回到總覽",
-    "new": "新"
+    "new": "新",
+    "editorsOnlyDescription": "只有管理員和幹部可以使用這一頁，需要修改資料請找他們。",
+    "listJoin": "、"
   },
   "Errors": {
     "codes": {
       "unauthenticated": "登入已經過期，請重新整理頁面後再登入。",
-      "forbidden": "只有管理員可以修改資料。",
+      "forbidden": "你沒有權限做這件事。記點、處罰和隊員由管理員和幹部管理；選項、賽季、提醒設定和帳號連結只有管理員可以改。",
       "missing_role": "你已經沒有這個系統的使用權限。",
       "invalid_request": "有些欄位的值不正確。",
       "not_found": "這筆紀錄已經不存在，請重新整理頁面。",
       "version_conflict": "這筆紀錄剛剛被其他人改過，請重新整理頁面後再試一次。",
-      "internal_error": "發生錯誤，請稍後再試。"
+      "internal_error": "發生錯誤，請稍後再試。",
+      "managed_by_sync": "這位隊員是依 Keycloak 群組自動加入的，下次登入又會被加回來。請到 Keycloak 把這位隊員移出隊伍群組，系統會自動改成「已離隊」。"
     },
     "blocked_by_dependency": "還有{list}記著這位隊員，所以不能刪除，請改成「已離隊」。",
     "blockers": {
@@ -107,7 +110,8 @@
       "violationPoints": "違規點數",
       "scheduled": "已安排",
       "completed": "已完成",
-      "outstanding": "未安排"
+      "outstanding": "未安排",
+      "teams": "隊伍"
     },
     "stats": {
       "violationPoints": "違規點數",
@@ -227,14 +231,19 @@
       "status": "狀態",
       "active": "在隊（可以新增紀錄）",
       "email": "Email",
-      "account": "登入帳號"
+      "account": "登入帳號",
+      "teams": "隊伍"
     },
     "emailHelp": "隊員在隊上帳號系統的 email。用這個 email 登入，系統就會自動認出他。只有幹部看得到。",
     "linked": "已連結：{name}",
     "notSignedIn": "還沒登入過",
     "unlink": "解除帳號連結",
     "unlinkTitle": "要解除帳號連結嗎？",
-    "unlinkMessage": "{name} 和帳號「{account}」的連結會被解除。之後用隊員資料上的 email 登入的帳號會重新連上。"
+    "unlinkMessage": "{name} 和帳號「{account}」的連結會被解除。之後用隊員資料上的 email 登入的帳號會重新連上。",
+    "teamsHelp": "可以填好幾個，用逗號分開，例如：FRC 6083, FTC。只用來分類和篩選，不影響點數。",
+    "teamsSyncedHelp": "這位隊員的隊伍來自 Keycloak 群組，每次登入都會更新，在這裡改會被蓋掉。",
+    "synced": "Keycloak",
+    "syncedHelp": "依 Keycloak 群組自動加入，隊伍和在隊狀態會跟著群組更新；要移除請到 Keycloak 調整這位隊員的群組。"
   },
   "Choices": {
     "title": "選項",
@@ -275,7 +284,7 @@
   },
   "Audit": {
     "title": "修改紀錄",
-    "description": "誰在什麼時候新增、修改或刪除了什麼。只有管理員看得到這一頁。",
+    "description": "誰在什麼時候新增、修改或刪除了什麼。只有管理員和幹部看得到這一頁。",
     "filter": "資料類型",
     "allTypes": "全部類型",
     "count": "共 {count} 筆",
@@ -343,8 +352,11 @@
       "warnPoints": "提醒門檻",
       "alertPoints": "警告門檻",
       "dueSoonDays": "提前提醒天數",
-      "email": "Email"
-    }
+      "email": "Email",
+      "teams": "隊伍",
+      "synced": "依 Keycloak 群組在隊"
+    },
+    "syncActor": "Keycloak 群組同步"
   },
   "Reminders": {
     "alertTitle": "還有 {points} 點還沒安排處罰",

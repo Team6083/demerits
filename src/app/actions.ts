@@ -7,7 +7,7 @@ import { type ActionResult, fail } from "@/lib/action-result";
 import { getTimeZone } from "@/lib/config";
 import * as records from "@/lib/data/records";
 import { logger } from "@/lib/logger";
-import { requireAdminActor } from "@/lib/session";
+import { requireEditor } from "@/lib/session";
 import {
   parseChoiceInput, parseMemberInput, parseNewViolationsInput, parsePenaltyInput, parseSeasonInput, parseSettingsInput,
   parseViolationInput,
@@ -15,10 +15,13 @@ import {
 
 type Input = Record<string, unknown>;
 
-/** Checks the caller is an admin, runs the change, refreshes every page, and never leaks internal errors. */
-async function adminAction<T>(name: string, run: (actor: string) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+/**
+ * Checks the caller may make the change (admins and officers; with `adminOnly`, admins only), runs it, refreshes
+ * every page, and never leaks internal errors.
+ */
+async function adminAction<T>(name: string, run: (actor: string) => Promise<ActionResult<T>>, { adminOnly = false } = {}): Promise<ActionResult<T>> {
   try {
-    const actor = await requireAdminActor();
+    const actor = await requireEditor(adminOnly);
     if ("ok" in actor) return actor;
     const result = await run(actor.actor);
     if (result.ok) revalidatePath("/", "layout");
@@ -133,11 +136,11 @@ export async function createChoiceAction(input: Input) {
     const parsed = parseChoiceInput(input);
     if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
     return records.createChoice(parsed.value.kind, parsed.value.label, actor);
-  });
+  }, { adminOnly: true });
 }
 
 export async function deleteChoiceAction(id: string) {
-  return adminAction("deleteChoice", async (actor) => (isId(id) ? records.deleteChoice(id, actor) : fail("not_found")));
+  return adminAction("deleteChoice", async (actor) => (isId(id) ? records.deleteChoice(id, actor) : fail("not_found")), { adminOnly: true });
 }
 
 // ---- Seasons ----
@@ -147,7 +150,7 @@ export async function createSeasonAction(input: Input) {
     const parsed = parseSeasonInput(input, getTimeZone());
     if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
     return records.createSeason(parsed.value, actor);
-  });
+  }, { adminOnly: true });
 }
 
 export async function updateSeasonAction(id: string, version: number, input: Input) {
@@ -157,18 +160,18 @@ export async function updateSeasonAction(id: string, version: number, input: Inp
     const parsed = parseSeasonInput(input, getTimeZone());
     if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
     return records.updateSeason(id, version, parsed.value, actor);
-  });
+  }, { adminOnly: true });
 }
 
 export async function deleteSeasonAction(id: string, version: number) {
-  return adminAction("deleteSeason", async (actor) => (!isId(id) ? fail("not_found") : isVersion(version) ? records.deleteSeason(id, version, actor) : badVersion()));
+  return adminAction("deleteSeason", async (actor) => (!isId(id) ? fail("not_found") : isVersion(version) ? records.deleteSeason(id, version, actor) : badVersion()), { adminOnly: true });
 }
 
 // ---- Account links ----
 
 /** Unlinks a member's sign-in account; their email links again at the next sign-in with it. */
 export async function unlinkMemberAction(memberId: string) {
-  return adminAction("unlinkMember", async (actor) => (isId(memberId) ? records.unlinkMember(memberId, actor) : fail("not_found")));
+  return adminAction("unlinkMember", async (actor) => (isId(memberId) ? records.unlinkMember(memberId, actor) : fail("not_found")), { adminOnly: true });
 }
 
 // ---- Settings ----
@@ -180,5 +183,5 @@ export async function updateSettingsAction(version: number, input: Input) {
     const parsed = parseSettingsInput(input);
     if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
     return records.updateSettings(version, parsed.value, actor);
-  });
+  }, { adminOnly: true });
 }

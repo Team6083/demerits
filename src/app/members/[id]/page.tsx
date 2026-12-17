@@ -66,13 +66,13 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         <Stack gap={4}>
           <TitleBar level={2} title={t("violations")} />
           <ViolationsPanel rows={data.violations} members={data.members} reasons={data.reasons} timeZone={data.timeZone}
-            isAdmin={viewer.isAdmin} fixedMemberId={id} newIds={data.newIds} />
+            isAdmin={viewer.canEdit} fixedMemberId={id} newIds={data.newIds} />
         </Stack>
 
         <Stack gap={4}>
           <TitleBar level={2} title={t("penalties")} />
           <PenaltiesPanel rows={own} members={data.members} tasks={data.tasks} timeZone={data.timeZone}
-            isAdmin={viewer.isAdmin} fixedMemberId={id} newIds={data.newIds} due={data.due} />
+            isAdmin={viewer.canEdit} fixedMemberId={id} newIds={data.newIds} due={data.due} />
         </Stack>
 
         {supervised.length > 0 && (

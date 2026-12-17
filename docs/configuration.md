@@ -18,8 +18,11 @@ about settings that start but probably do not do what you want.
 | `AUTH_SECRET` | In production | | Encrypts the session cookie. Secret; generate with `openssl rand -base64 33`. Changing it signs everyone out. |
 | `AUTH_URL` | No | from the request | The https address people open, e.g. `https://demerits.example.org`. Set it when the proxy in front does not pass the original host. |
 | `AUTH_TRUST_HOST` | No | | Auth.js setting: `true` to trust the `Host` / `X-Forwarded-*` headers, usually needed behind a reverse proxy when `AUTH_URL` is not set. |
-| `ADMIN_ROLES` | No (warned) | | Comma-separated roles that may change data. Realm roles as-is (`officer`), client roles as `<client>:<role>`. Unset: nobody can change anything. |
-| `ALLOWED_ROLES` | No (warned) | | Comma-separated roles that may read. Admins are always allowed. Unset: everyone who can sign in to the realm can read every record, which is rarely right for member data. |
+| `ADMIN_ROLES` | No (warned) | | Comma-separated roles that may change everything (the mentors). Realm roles as-is (`mentor`), client roles as `<client>:<role>`. Unset: nobody can change the rules. |
+| `OFFICER_ROLES` | No | | Comma-separated roles of the team officers (captains, leads), who change records and members but not the rules (choices, seasons, reminder settings) or account links. Unset: no officers. |
+| `ALLOWED_ROLES` | No (warned) | | Comma-separated roles that may read. Admins and officers are always allowed. Unset: everyone who can sign in to the realm can read every record, which is rarely right for member data. |
+| `TEAM_SYNC_RULES` | No | | Comma-separated `<group or role>=<team>` rules that set members' teams and whether they are on one from Keycloak, e.g. `/teams/*=$1`. Unset: teams are kept by hand. See [keycloak.md](keycloak.md#6-teams-from-groups-optional). |
+| `OIDC_GROUPS_CLAIM` | No | `groups` | Access token claim (a dot path) that lists the person's groups, for rules that match groups. |
 | `AUTH_KEYCLOAK_ALGORITHMS` | No | `RS256` | Comma-separated access token signature algorithms to accept. Asymmetric only (`RS*`, `PS*`, `ES*`, `EdDSA`). |
 | `ORG_NAME` | No | | Organisation name shown next to the app name and in the footer. |
 | `TZ` | No | the system's | IANA time zone in which dates are shown, entered and imported, e.g. `Asia/Taipei`. Set it: container images default to UTC. |
@@ -29,6 +32,13 @@ about settings that start but probably do not do what you want.
 
 Roles are re-read from the access token on every request and the token is refreshed shortly before it expires, so a
 role removed in Keycloak takes effect within one access token lifetime.
+
+The scheduled team sync job (`node dist/sync-teams.cjs`) also reads:
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `TEAM_SYNC_CLIENT_ID` | For the job | Client with a service account that may view users (see [keycloak.md](keycloak.md#scheduled-sync)). |
+| `TEAM_SYNC_CLIENT_SECRET` | For the job | Its secret. Secret. |
 
 ## Build arguments
 

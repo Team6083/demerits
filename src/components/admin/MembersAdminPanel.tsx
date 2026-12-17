@@ -17,7 +17,8 @@ import type { MemberDTO } from "@/lib/data/dto";
 /** A member's sign-in email and the account linked to it, if any. Admin-only, so kept out of MemberDTO. */
 export type MemberAccount = { email: string | null; linkedAs: string | null };
 
-export default function MembersAdminPanel({ members, accounts }: { members: MemberDTO[]; accounts: Record<string, MemberAccount> }) {
+/** `canUnlink`: admins only; officers manage members but not their sign-in accounts. */
+export default function MembersAdminPanel({ members, accounts, canUnlink }: { members: MemberDTO[]; accounts: Record<string, MemberAccount>; canUnlink: boolean }) {
   const t = useTranslations("Members");
   const tc = useTranslations("Common");
   const [search, setSearch] = useState("");
@@ -27,7 +28,7 @@ export default function MembersAdminPanel({ members, accounts }: { members: Memb
   const [unlinking, setUnlinking] = useState<MemberDTO | null>(null);
   const account = (m: MemberDTO): MemberAccount => accounts[m.id] ?? { email: null, linkedAs: null };
 
-  const rows = members.filter((m) => matchesSearch(search, m.name, m.group, m.position, m.note, account(m).email));
+  const rows = members.filter((m) => matchesSearch(search, m.name, m.group, m.position, m.note, account(m).email, ...m.teams));
 
   const columns: DataColumn<MemberDTO>[] = [
     {
@@ -37,12 +38,16 @@ export default function MembersAdminPanel({ members, accounts }: { members: Memb
       cell: (m) => <Link asChild><NextLink href={`/members/${m.id}`}>{m.name}</NextLink></Link>,
       sortValue: (m) => m.name,
     },
+    { key: "teams", header: t("fields.teams"), cell: (m) => m.teams.join(tc("listJoin")) || null, sortValue: (m) => m.teams.join(",") },
     { key: "group", header: t("fields.group"), cell: (m) => m.group, sortValue: (m) => m.group },
     { key: "position", header: t("fields.position"), cell: (m) => m.position, sortValue: (m) => m.position },
     {
       key: "active",
       header: t("fields.status"),
-      cell: (m) => (m.active ? <Badge colorPalette="green">{tc("active")}</Badge> : <Badge>{tc("inactive")}</Badge>),
+      cell: (m) => <>
+        {m.active ? <Badge colorPalette="green">{tc("active")}</Badge> : <Badge>{tc("inactive")}</Badge>}
+        {m.synced && <Badge ms={1} colorPalette="blue" variant="outline" title={t("syncedHelp")}>{t("synced")}</Badge>}
+      </>,
       sortValue: (m) => (m.active ? 0 : 1),
     },
     {
@@ -81,7 +86,7 @@ export default function MembersAdminPanel({ members, accounts }: { members: Memb
         empty={<EmptyState icon={<LuUsers />} title={members.length === 0 ? t("emptyTitle") : tc("noMatches")} />}
         rowActions={(m) => [
           { value: "edit", label: tc("edit"), icon: <LuPencil />, onSelect: () => setEditing(m) },
-          ...(account(m).linkedAs ? [{ value: "unlink", label: t("unlink"), icon: <LuUnlink />, onSelect: () => setUnlinking(m) }] : []),
+          ...(canUnlink && account(m).linkedAs ? [{ value: "unlink", label: t("unlink"), icon: <LuUnlink />, onSelect: () => setUnlinking(m) }] : []),
           { value: "delete", label: tc("delete"), icon: <LuTrash2 />, danger: true, onSelect: () => setDeleting(m) },
         ]}
       />

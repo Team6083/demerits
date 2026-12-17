@@ -43,6 +43,18 @@ describe("validateConfig", () => {
   it("warns when nobody can change records or everyone can read them", () => {
     const { warnings } = validateConfig({ ...valid, ADMIN_ROLES: " ", ALLOWED_ROLES: "" });
     expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toMatch(/nobody can add or change records/);
+    expect(validateConfig({ ...valid, ADMIN_ROLES: "", OFFICER_ROLES: "captain" }).warnings[0]).toMatch(/nobody can change the rules/);
+  });
+
+  it("checks and shows the team sync rules and officer roles", () => {
+    const good = validateConfig({ ...valid, TEAM_SYNC_RULES: "/teams/*=$1, ftc-member=FTC", OFFICER_ROLES: "captain, lead" });
+    expect(good.errors).toEqual([]);
+    expect(good.summary).toContain("TEAM_SYNC_RULES=/teams/*=$1,ftc-member=FTC");
+    expect(good.summary).toContain("OIDC_GROUPS_CLAIM=groups");
+    expect(good.summary).toContain("OFFICER_ROLES=captain,lead");
+    expect(validateConfig({ ...valid, TEAM_SYNC_RULES: "/teams/*" }).errors).toHaveLength(1);
+    expect(validateConfig(valid).summary).toContain("TEAM_SYNC_RULES=(unset");
   });
 
   it("does not require AUTH_SECRET outside production", () => {

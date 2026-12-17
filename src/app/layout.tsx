@@ -47,14 +47,17 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     { href: "/me", label: t("nav.me"), icon: <LuUserRound /> },
     { href: "/violations", label: t("nav.violations"), icon: <LuGavel /> },
     { href: "/penalties", label: t("nav.penalties"), icon: <LuListChecks /> },
-    ...(user.isAdmin ? [{
+    ...(user.canEdit ? [{
       label: t("nav.admin"),
       icon: <LuShieldCheck />,
       items: [
         { href: "/admin/members", label: t("nav.members"), icon: <LuUsers /> },
-        { href: "/admin/choices", label: t("nav.choices"), icon: <LuSettings2 /> },
-        { href: "/admin/seasons", label: t("nav.seasons"), icon: <LuCalendarRange /> },
-        { href: "/admin/settings", label: t("nav.settings"), icon: <LuBellRing /> },
+        // The rules: admins only.
+        ...(user.isAdmin ? [
+          { href: "/admin/choices", label: t("nav.choices"), icon: <LuSettings2 /> },
+          { href: "/admin/seasons", label: t("nav.seasons"), icon: <LuCalendarRange /> },
+          { href: "/admin/settings", label: t("nav.settings"), icon: <LuBellRing /> },
+        ] : []),
         { href: "/admin/audit", label: t("nav.audit"), icon: <LuHistory /> },
       ],
     }] : []),

@@ -8,11 +8,11 @@ import prisma from "../prisma";
 import { DEFAULT_SETTINGS } from "../reminders";
 import type { ChoiceKind, MemberInput, NewViolationsInput, PenaltyInput, SeasonInput, SettingsInput, ViolationInput } from "../validation";
 
-const MEMBER_FIELDS = ["name", "position", "group", "note", "active", "email"] as const;
+const MEMBER_FIELDS = ["name", "position", "group", "teams", "note", "active", "email"] as const;
 const VIOLATION_FIELDS = ["occurredAt", "memberId", "reason", "points", "note"] as const;
 const PENALTY_FIELDS = ["scheduledOn", "memberId", "supervisorId", "task", "points", "completed", "note"] as const;
 const SEASON_FIELDS = ["name", "startsOn"] as const;
-const LINK_FIELDS = ["memberId", "accountName", "email"] as const;
+export const LINK_FIELDS = ["memberId", "accountName", "email"] as const;
 const SETTINGS_FIELDS = ["warnPoints", "alertPoints", "dueSoonDays"] as const;
 const SETTINGS_ID = "app";
 // Created and deleted records also note their number in the audit log, so the entry still says which one it was.
@@ -21,7 +21,7 @@ const NUMBERED = ["number"] as const;
 export const OBJECT_TYPES = ["violation", "penalty", "member", "choice", "season", "link", "settings"] as const;
 export type ObjectType = (typeof OBJECT_TYPES)[number];
 
-async function audit(
+export async function audit(
   tx: Prisma.TransactionClient,
   entry: { actor: string; action: "create" | "update" | "delete"; objectType: ObjectType; objectId: string; changes: unknown[] },
 ) {
@@ -198,6 +198,9 @@ export async function deleteMember(id: string, version: number, actor: string): 
   const before = await prisma.member.findUnique({ where: { id } });
   if (!before) return fail("not_found");
   if (before.version !== version) return fail("version_conflict");
+
+  // Keycloak would add them again at their next sign-in: take them out of the team's group instead.
+  if (before.synced) return fail("managed_by_sync");
 
   const [violations, penalties, supervised] = await Promise.all([
     prisma.violation.count({ where: { memberId: id } }),
