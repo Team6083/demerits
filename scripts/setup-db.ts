@@ -5,7 +5,8 @@
 //   npm run setup:db                (from a checkout; `npx prisma db push` works too)
 //
 // Safe to run again: existing indexes with the same definition are left as they are, and fields already there are
-// not touched. Run it once per database before first use, and again after every release.
+// not touched. Run it once per database before first use, and for every release before the new version starts: the
+// new version cannot read members without the fields filled in here, and the old one ignores them.
 
 import { INDEXES } from "./db-indexes";
 import { PrismaClient } from "../src/generated/prisma";

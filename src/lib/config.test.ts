@@ -43,6 +43,8 @@ describe("validateConfig", () => {
   it("warns when nobody can change records or everyone can read them", () => {
     const { warnings } = validateConfig({ ...valid, ADMIN_ROLES: " ", ALLOWED_ROLES: "" });
     expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toMatch(/nobody can add or change records/);
+    expect(validateConfig({ ...valid, ADMIN_ROLES: "", OFFICER_ROLES: "captain" }).warnings[0]).toMatch(/nobody can change the rules/);
   });
 
   it("checks and shows the team sync rules and officer roles", () => {

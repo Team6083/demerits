@@ -64,7 +64,8 @@
     "notFoundDescription": "這個頁面或紀錄不存在，或已經被刪除。",
     "home": "回到總覽",
     "new": "新",
-    "editorsOnlyDescription": "只有管理員和幹部可以使用這一頁，需要修改資料請找他們。"
+    "editorsOnlyDescription": "只有管理員和幹部可以使用這一頁，需要修改資料請找他們。",
+    "listJoin": "、"
   },
   "Errors": {
     "codes": {

@@ -99,7 +99,7 @@ One-off jobs run from the same image as the app, with the same settings:
 
 | Job | Command | When |
 | --- | --- | --- |
-| Prepare the database | `node dist/setup-db.cjs` | Once per database before first use, and after every release: creates the indexes and fills in new fields. Safe to run again. |
+| Prepare the database | `node dist/setup-db.cjs` | Once per database before first use, and for every release **before** the new version starts (with the new image): creates the indexes and fills in new fields, which the new version needs and the old one ignores. Safe to run again. |
 | Import the spreadsheet | `node dist/import-xlsx.cjs <file.xlsx> [--dry-run] [--replace]` | Once, to move from the spreadsheet. |
 | Sync teams from Keycloak | `node dist/sync-teams.cjs` | On a schedule (e.g. a nightly CronJob) when `TEAM_SYNC_RULES` is set, so people who stopped signing in follow their groups too. Needs `TEAM_SYNC_CLIENT_ID` / `TEAM_SYNC_CLIENT_SECRET`; see [docs/keycloak.md](docs/keycloak.md#scheduled-sync). |
 

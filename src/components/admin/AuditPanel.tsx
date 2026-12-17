@@ -28,6 +28,7 @@ export default function AuditPanel(props: {
 }) {
   const { entries, total, page, pageSize, objectType, memberNames } = props;
   const t = useTranslations("Audit");
+  const tc = useTranslations("Common");
   const dates = useDates();
   const router = useRouter();
   const pathname = usePathname();
@@ -47,7 +48,7 @@ export default function AuditPanel(props: {
     if (BOOLEAN_FIELDS.has(field)) return raw ? t("yes") : t("no");
     if (DATE_TIME_FIELDS.has(field)) return dates.dateTime(String(raw));
     if (DATE_FIELDS.has(field)) return dates.date(String(raw));
-    if (Array.isArray(raw)) return raw.length > 0 ? raw.join("、") : t("empty");
+    if (Array.isArray(raw)) return raw.length > 0 ? raw.join(tc("listJoin")) : t("empty");
     if (field === "kind" && t.has(`kinds.${String(raw)}`)) return t(`kinds.${String(raw)}`);
     return String(raw);
   };

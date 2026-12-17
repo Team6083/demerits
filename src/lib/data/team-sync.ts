@@ -7,6 +7,7 @@ import { getTeamSyncRules } from "../config";
 import { logger } from "../logger";
 import prisma from "../prisma";
 import { planMember, type SyncRule, teamsFor } from "../team-sync-rules";
+import { NAME_MAX } from "../validation";
 import { audit, LINK_FIELDS, resolveAccountLink } from "./records";
 
 /** Who the audit log says made the sync's changes. */
@@ -83,7 +84,9 @@ async function memberFor(identity: SyncIdentity, teams: Set<string>): Promise<st
   const email = identity.email.toLowerCase();
   try {
     return await prisma.$transaction(async (tx) => {
-      const person = { name: identity.accountName, email, teams: [...teams].sort(), active: true, synced: true };
+      // A name officers can save again later: no surrounding spaces, not empty, not too long.
+      const name = (identity.accountName.trim() || email).slice(0, NAME_MAX).trim();
+      const person = { name, email, teams: [...teams].sort(), active: true, synced: true };
       const member = await tx.member.create({ data: person });
       await audit(tx, { actor: SYNC_ACTOR, action: "create", objectType: "member", objectId: member.id, changes: diffChanges(null, person, PERSON_FIELDS) });
       const data = { accountId: identity.accountId, accountName: identity.accountName, email, memberId: member.id };

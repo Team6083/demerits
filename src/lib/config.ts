@@ -137,7 +137,11 @@ export function validateConfig(env: Env = process.env): { errors: string[]; warn
   if (tz && !isValidTimeZone(tz)) errors.push(`TZ "${tz}" is not a valid IANA time zone (e.g. Asia/Taipei)`);
 
   const adminRoles = getAdminRoles(env);
-  if (adminRoles.length === 0) warnings.push("ADMIN_ROLES is not set: nobody can add or change records");
+  if (adminRoles.length === 0) {
+    warnings.push(getOfficerRoles(env).length > 0
+      ? "ADMIN_ROLES is not set: nobody can change the rules (choices, seasons, reminder settings) or unlink accounts"
+      : "ADMIN_ROLES is not set: nobody can add or change records");
+  }
 
   const allowedRoles = getAllowedRoles(env);
   if (allowedRoles.length === 0) {
