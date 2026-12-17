@@ -88,9 +88,7 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
       sortValue: (r) => r.outstandingPoints,
       numeric: true,
     },
-    ...(teams.length > 0 ? [{ key: "teams", header: t("columns.teams"), cell: (r: MemberSummary) => r.teams.join("、") || null, sortValue: (r: MemberSummary) => r.teams.join(",") }] : []),
-    { key: "group", header: t("columns.group"), cell: (r) => r.group, sortValue: (r) => r.group },
-    { key: "position", header: t("columns.position"), cell: (r) => r.position, sortValue: (r) => r.position, priority: "secondary" },
+    // Teams, group and position are not shown: they do not change the points. The filter and search still use them.
     { key: "violations", header: t("columns.violationPoints"), cell: (r) => r.violationPoints, sortValue: (r) => r.violationPoints, numeric: true },
     { key: "scheduled", header: t("columns.scheduled"), cell: (r) => r.scheduledPoints, sortValue: (r) => r.scheduledPoints, numeric: true },
     { key: "completed", header: t("columns.completed"), cell: (r) => r.completedPoints, sortValue: (r) => r.completedPoints, numeric: true },
@@ -199,7 +197,7 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
               </HStack>
             </HStack>
             <Text textStyle="xs" color="fg.muted" mt={1}>
-              {[r.teams.join("、"), r.group, t("phoneLine", { violations: r.violationPoints, scheduled: r.scheduledPoints, completed: r.completedPoints })].filter(Boolean).join(" · ")}
+              {t("phoneLine", { violations: r.violationPoints, scheduled: r.scheduledPoints, completed: r.completedPoints })}
             </Text>
           </Box>
         ))}
