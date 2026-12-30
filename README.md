@@ -16,12 +16,16 @@ received, the points already scheduled or completed as penalties, and the points
 - Points are counted per season. An admin starts a new season with a name and a start day; records dated from then
   on belong to it, so everyone starts again from zero. Earlier seasons stay readable through the season picker. The
   first season also takes every record dated before it, and without any season all records count together.
+- Points are general or safety points. Admins mark which violation reasons add safety points; a violation takes its
+  kind from the reason. A penalty clears one kind, and at most the points of that kind the member still has
+  outstanding. Safety points are cleared by retaking the safety course (recorded as a penalty like any other).
 - One violation can be recorded for several members at once (one record each), for example everyone absent from a
   meeting.
 - Members see their own status. Admins put each member's email (in the team's sign-in system) on their record; the
   first sign-in with that verified email links the account to the member, as in the team's other apps, and from then
   on the account itself is matched. The overview and My points then show their outstanding points against the
   thresholds, penalties that are overdue or coming up, and records added in the last 7 days.
+- Uncleared points are what a member still owes: a penalty only clears points once it is done.
 - Outstanding points (violation points not yet covered by a scheduled or completed penalty) are colored by two
   thresholds an admin sets under Reminders (by default yellow from 3 points, red from 5), and penalties show whether
   they are overdue or coming up. Admins see how many active members have no email yet and how many penalties are

@@ -14,7 +14,7 @@ import type { ChoiceDTO, MemberDTO } from "@/lib/data/dto";
 import { pointLevel, type ReminderSettings } from "@/lib/reminders";
 import type { MemberSummary } from "@/lib/summary";
 import { totalsOf } from "@/lib/summary";
-import { PenaltyDialog } from "./dialogs";
+import { type Owed, PenaltyDialog } from "./dialogs";
 
 /**
  * Outstanding points, what a member still owes a penalty for: the number the thresholds apply to. Yellow from the
@@ -29,7 +29,7 @@ export function OutstandingBadge({ points, settings, size }: { points: number; s
 }
 
 /** What an admin needs to schedule a penalty from the overview. */
-export type ScheduleData = { members: MemberDTO[]; tasks: ChoiceDTO[]; timeZone: string };
+export type ScheduleData = { members: MemberDTO[]; tasks: ChoiceDTO[]; timeZone: string; owed?: Owed };
 
 /**
  * Every member's points. Members who owe nothing are folded away below the list until asked for (unless nobody owes
@@ -70,6 +70,10 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
     <Button size="xs" variant="outline" onClick={() => setScheduling(r)}><LuCalendarPlus />{t("schedule")}</Button>
   );
 
+  // Safety points need the safety course rather than a task, so whoever schedules sees how many are among them.
+  const safetyBadge = (r: MemberSummary) => r.safety.outstandingPoints > 0
+    && <Badge size="xs" colorPalette="purple">{t("safetyPoints", { points: r.safety.outstandingPoints })}</Badge>;
+
   const columns: DataColumn<MemberSummary>[] = [
     {
       key: "name",
@@ -84,10 +88,11 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
     {
       key: "outstanding",
       header: t("columns.outstanding"),
-      cell: (r) => <OutstandingBadge points={r.outstandingPoints} settings={settings} />,
+      cell: (r) => <HStack gap={2} justify="flex-end">{safetyBadge(r)}<OutstandingBadge points={r.outstandingPoints} settings={settings} /></HStack>,
       sortValue: (r) => r.outstandingPoints,
       numeric: true,
     },
+    { key: "uncleared", header: t("columns.uncleared"), cell: (r) => r.unclearedPoints, sortValue: (r) => r.unclearedPoints, numeric: true },
     // Teams, group and position are not shown: they do not change the points. The filter and search still use them.
     { key: "violations", header: t("columns.violationPoints"), cell: (r) => r.violationPoints, sortValue: (r) => r.violationPoints, numeric: true },
     { key: "scheduled", header: t("columns.scheduled"), cell: (r) => r.scheduledPoints, sortValue: (r) => r.scheduledPoints, numeric: true },
@@ -120,8 +125,8 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
           help: t("stats.owing", { count: owing.length }),
         }}
         rest={[
+          { label: t("stats.uncleared"), value: totals.unclearedPoints, help: t("stats.scheduled", { points: totals.scheduledPoints }) },
           { label: t("stats.violationPoints"), value: totals.violationPoints, help: t("stats.violationCount", { count: totals.violationCount }) },
-          { label: t("stats.scheduled"), value: totals.scheduledPoints },
           { label: t("stats.completed"), value: totals.completedPoints },
         ]}
       />
@@ -193,11 +198,12 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
               </HStack>
               <HStack gap={2} flexShrink={0}>
                 {scheduleButton(r)}
+                {safetyBadge(r)}
                 <OutstandingBadge points={r.outstandingPoints} settings={settings} size="lg" />
               </HStack>
             </HStack>
             <Text textStyle="xs" color="fg.muted" mt={1}>
-              {t("phoneLine", { violations: r.violationPoints, scheduled: r.scheduledPoints, completed: r.completedPoints })}
+              {t("phoneLine", { uncleared: r.unclearedPoints, violations: r.violationPoints, scheduled: r.scheduledPoints, completed: r.completedPoints })}
             </Text>
           </Box>
         ))}
@@ -212,7 +218,7 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
       {scheduling && schedule && (
         <PenaltyDialog open onOpenChange={(open) => { if (!open) setScheduling(null); }}
           members={schedule.members} tasks={schedule.tasks} timeZone={schedule.timeZone}
-          defaultMemberId={scheduling.id} defaultPoints={scheduling.outstandingPoints} />
+          defaultMemberId={scheduling.id} owed={schedule.owed} />
       )}
     </Stack>
   );

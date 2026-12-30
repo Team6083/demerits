@@ -1,19 +1,24 @@
 // What server pages hand to client components: plain JSON, dates as RFC 3339 strings.
 
 import type { AuditEntry, Choice, Member, Penalty, Season, Violation } from "@/generated/prisma";
+import { type PointCategory, toPointCategory } from "../categories";
 
 export type MemberDTO = Pick<Member, "id" | "version" | "name" | "position" | "group" | "teams" | "note" | "active" | "synced">;
-export type ViolationDTO = Pick<Violation, "id" | "version" | "number" | "memberId" | "reason" | "points" | "note"> & { occurredAt: string };
+export type ViolationDTO = Pick<Violation, "id" | "version" | "number" | "memberId" | "reason" | "points" | "note"> & {
+  category: PointCategory;
+  occurredAt: string;
+};
 export type PenaltyDTO = Pick<Penalty, "id" | "version" | "number" | "memberId" | "supervisorId" | "task" | "points" | "completed" | "note"> & {
+  category: PointCategory;
   scheduledOn: string;
 };
-export type ChoiceDTO = Pick<Choice, "id" | "label">;
+export type ChoiceDTO = Pick<Choice, "id" | "label"> & { category: PointCategory };
 
 export const toMemberDTO = ({ id, version, name, position, group, teams, note, active, synced }: Member): MemberDTO =>
   ({ id, version, name, position, group, teams, note, active, synced });
 
-export const toViolationDTO = ({ id, version, number, memberId, reason, points, note, occurredAt }: Violation): ViolationDTO =>
-  ({ id, version, number, memberId, reason, points, note, occurredAt: occurredAt.toISOString() });
+export const toViolationDTO = ({ id, version, number, memberId, reason, points, category, note, occurredAt }: Violation): ViolationDTO =>
+  ({ id, version, number, memberId, reason, points, category: toPointCategory(category), note, occurredAt: occurredAt.toISOString() });
 
 export const toPenaltyDTO = (p: Penalty): PenaltyDTO => ({
   id: p.id,
@@ -23,12 +28,13 @@ export const toPenaltyDTO = (p: Penalty): PenaltyDTO => ({
   supervisorId: p.supervisorId,
   task: p.task,
   points: p.points,
+  category: toPointCategory(p.category),
   completed: p.completed,
   note: p.note,
   scheduledOn: p.scheduledOn.toISOString(),
 });
 
-export const toChoiceDTO = ({ id, label }: Choice): ChoiceDTO => ({ id, label });
+export const toChoiceDTO = ({ id, label, category }: Choice): ChoiceDTO => ({ id, label, category: toPointCategory(category) });
 
 export type SeasonDTO = Pick<Season, "id" | "version" | "name"> & {
   startsOn: string;

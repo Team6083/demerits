@@ -11,8 +11,10 @@ import { LuGavel, LuPencil, LuPlus, LuTrash2 } from "react-icons/lu";
 import { deleteViolationAction } from "@/app/actions";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { matchesSearch, useDates } from "@/components/common/format";
+import { POINT_CATEGORIES } from "@/lib/categories";
 import type { ChoiceDTO, MemberDTO, ViolationDTO } from "@/lib/data/dto";
 import { toLocalDate } from "@/lib/zoned-time";
+import CategoryBadge from "./CategoryBadge";
 import { ViolationDialog } from "./dialogs";
 
 export default function ViolationsPanel(props: {
@@ -29,6 +31,7 @@ export default function ViolationsPanel(props: {
   const { rows, members, reasons, timeZone, isAdmin, fixedMemberId, newIds = [] } = props;
   const t = useTranslations("Violations");
   const tc = useTranslations("Common");
+  const tcat = useTranslations("Categories");
   const dates = useDates();
 
   const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
@@ -37,6 +40,7 @@ export default function ViolationsPanel(props: {
   const [search, setSearch] = useState("");
   const [memberId, setMemberId] = useState("");
   const [reason, setReason] = useState("");
+  const [category, setCategory] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [sort, setSort] = useState<DataSort["by"]>({ key: "occurredAt", direction: "desc" });
@@ -53,10 +57,11 @@ export default function ViolationsPanel(props: {
     return matchesSearch(search, nameOf(row.memberId), row.reason, row.note, String(row.number))
       && (!memberId || row.memberId === memberId)
       && (!reason || row.reason === reason)
+      && (!category || row.category === category)
       && (!from || day >= from)
       && (!to || day <= to);
   });
-  const activeCount = [memberId, reason, from, to].filter(Boolean).length;
+  const activeCount = [memberId, reason, category, from, to].filter(Boolean).length;
   const points = filtered.reduce((sum, row) => sum + row.points, 0);
 
   const columns: DataColumn<ViolationDTO>[] = [
@@ -74,7 +79,7 @@ export default function ViolationsPanel(props: {
       cell: (r: ViolationDTO) => <Link asChild><NextLink href={`/members/${r.memberId}`}>{nameOf(r.memberId)}</NextLink></Link>,
       sortValue: (r: ViolationDTO) => nameOf(r.memberId),
     }]),
-    { key: "reason", header: t("fields.reason"), cell: (r) => r.reason, sortValue: (r) => r.reason, priority: fixedMemberId ? "primary" : undefined },
+    { key: "reason", header: t("fields.reason"), cell: (r) => <HStack gap={2}>{r.reason}<CategoryBadge category={r.category} /></HStack>, sortValue: (r) => r.reason, priority: fixedMemberId ? "primary" : undefined },
     { key: "points", header: t("fields.points"), cell: (r) => r.points, sortValue: (r) => r.points, numeric: true },
     { key: "note", header: tc("note"), cell: (r) => r.note, priority: "secondary" },
   ];
@@ -84,7 +89,7 @@ export default function ViolationsPanel(props: {
       <FilterBar
         search={{ value: search, onChange: (v) => { setSearch(v); setPage(1); }, placeholder: t("searchPlaceholder") }}
         activeCount={activeCount}
-        onClear={() => { setMemberId(""); setReason(""); setFrom(""); setTo(""); setPage(1); }}
+        onClear={() => { setMemberId(""); setReason(""); setCategory(""); setFrom(""); setTo(""); setPage(1); }}
         actions={isAdmin && <Button size="sm" onClick={() => setEditing("new")}><LuPlus />{t("add")}</Button>}
       >
         <Stack gap={3} minW="16rem">
@@ -106,6 +111,16 @@ export default function ViolationsPanel(props: {
               <NativeSelect.Field value={reason} onChange={(e) => { setReason(e.target.value); setPage(1); }}>
                 <option value="">{tc("all")}</option>
                 {reasonsInUse.map((r) => <option key={r} value={r}>{r}</option>)}
+              </NativeSelect.Field>
+              <NativeSelect.Indicator />
+            </NativeSelect.Root>
+          </Field.Root>
+          <Field.Root>
+            <Field.Label>{t("fields.category")}</Field.Label>
+            <NativeSelect.Root size="sm">
+              <NativeSelect.Field value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
+                <option value="">{tc("all")}</option>
+                {POINT_CATEGORIES.map((c) => <option key={c} value={c}>{tcat(c)}</option>)}
               </NativeSelect.Field>
               <NativeSelect.Indicator />
             </NativeSelect.Root>

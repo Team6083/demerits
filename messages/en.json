@@ -94,12 +94,13 @@
       "duplicate": "Already exists",
       "unknown_field": "Not accepted",
       "inactive": "This member is inactive; pick another",
-      "too_many": "Pick at most 100 at a time"
+      "too_many": "Pick at most 100 at a time",
+      "exceeds_outstanding": "More than this member's outstanding points of this kind; points never go below 0"
     }
   },
   "Overview": {
     "title": "Overview",
-    "description": "Points per member. Outstanding points still need a penalty.",
+    "description": "Points per member. Outstanding points still need a penalty; uncleared points also include those of penalties not done yet.",
     "searchPlaceholder": "Search names, groups, positions",
     "emptyTitle": "No members yet",
     "showInactive": "Show inactive members",
@@ -111,27 +112,30 @@
       "scheduled": "Scheduled",
       "completed": "Completed",
       "outstanding": "Outstanding",
-      "teams": "Teams"
+      "teams": "Teams",
+      "uncleared": "Uncleared"
     },
     "stats": {
       "violationPoints": "Violation points",
       "violationCount": "{count, plural, one {from # violation} other {from # violations}}",
       "outstanding": "Outstanding points",
       "owing": "{count, plural, =0 {nobody owes a penalty} one {# member owes a penalty} other {# members owe a penalty}}",
-      "scheduled": "Scheduled penalty points",
-      "completed": "Completed penalty points"
+      "scheduled": "{points} of them scheduled, not done yet",
+      "completed": "Completed penalty points",
+      "uncleared": "Uncleared points"
     },
     "warnedOnly": "Only members with {points} or more outstanding points",
     "schedule": "Schedule penalty",
     "showOthers": "{count, plural, one {Show # more member} other {Show # more members}} with nothing outstanding",
     "showOwingOnly": "Show only members who need a penalty",
-    "phoneLine": "Violations {violations} · scheduled {scheduled} · completed {completed}",
+    "phoneLine": "Uncleared {uncleared} · violations {violations} · scheduled {scheduled} · completed {completed}",
     "phoneSort": {
       "label": "Sort",
       "outstanding": "Sort: outstanding points (most first)",
       "violations": "Sort: violation points (most first)",
       "name": "Sort: name"
-    }
+    },
+    "safetyPoints": "{points} safety"
   },
   "Violations": {
     "title": "Violations",
@@ -150,9 +154,11 @@
       "member": "Member",
       "reason": "Reason",
       "points": "Points",
-      "members": "Members"
+      "members": "Members",
+      "category": "Category"
     },
-    "addMany": "Add {count}"
+    "addMany": "Add {count}",
+    "categoryHelp": "Filled in from the reason. Safety points are only cleared by retaking the safety course."
   },
   "MemberPicker": {
     "search": "Search names",
@@ -194,23 +200,28 @@
       "task": "Task",
       "points": "Points",
       "status": "Status",
-      "completed": "Completed"
+      "completed": "Completed",
+      "category": "Points it clears"
     },
     "due": {
       "overdue": "{days, plural, one {# day} other {# days}} overdue",
       "today": "Today",
       "soon": "In {days, plural, one {# day} other {# days}}"
-    }
+    },
+    "pointsOwed": "This member has {points, plural, one {# outstanding point} other {# outstanding points}} of this kind",
+    "safetyHelp": "Safety points are only cleared by retaking the safety course, which clears all of them at once."
   },
   "Member": {
     "violationPoints": "Violation points",
-    "scheduled": "Scheduled penalty points",
+    "scheduled": "{points} of them scheduled, not done yet",
     "completed": "Completed penalty points",
     "outstanding": "Outstanding points",
     "violations": "Violations",
     "penalties": "Penalties",
     "supervised": "Penalties they supervise",
-    "you": "You"
+    "you": "You",
+    "uncleared": "Uncleared points",
+    "byCategory": "General {general} · safety {safety}"
   },
   "Members": {
     "title": "Members",
@@ -253,9 +264,11 @@
     "deleteTitle": "Remove from the list?",
     "deleteMessage": "“{label}” will no longer be offered. Records that already use it keep it.",
     "reasonsTitle": "Violation reasons",
-    "reasonsDescription": "Offered when recording a violation",
+    "reasonsDescription": "Offered when recording a violation. Points for a safety reason are only cleared by retaking the safety course.",
     "tasksTitle": "Penalty tasks",
-    "tasksDescription": "Offered when scheduling a penalty"
+    "tasksDescription": "Offered when scheduling a penalty",
+    "categoryOf": "Category of “{label}”",
+    "categorySaved": "Category changed for violations added from now on"
   },
   "Seasons": {
     "title": "Seasons",
@@ -354,7 +367,8 @@
       "dueSoonDays": "Days of notice",
       "email": "Email",
       "teams": "Teams",
-      "synced": "In a team through Keycloak"
+      "synced": "In a team through Keycloak",
+      "category": "Category"
     },
     "syncActor": "Keycloak group sync"
   },
@@ -384,7 +398,8 @@
       "no_email": "Your account has no verified email. Check your email in the team's sign-in system, then sign out and in again.",
       "not_listed": "Your account's email ({email}) is not on the member list. Ask an officer to add it to your member record, then reload this page.",
       "taken": "Your email is on the member list, but that member is linked to another account. Ask an officer to unlink the old one."
-    }
+    },
+    "safety": "{points, plural, one {# outstanding safety point} other {# outstanding safety points}}: only retaking the safety course clears them. Ask an officer to schedule it."
   },
   "Settings": {
     "title": "Reminders",
@@ -402,5 +417,9 @@
     "alertError": "Must be 1 to 100 and above the warning threshold",
     "dueSoonHelp": "0 flags penalties on the day only",
     "dueSoonError": "Must be 0 to 30"
+  },
+  "Categories": {
+    "general": "General",
+    "safety": "Safety"
   }
 }

@@ -54,6 +54,9 @@ model Violation {
   memberId   String   @db.ObjectId
   reason     String
   points     Int
+  // general | safety. Taken from the reason when the record is added and kept from then on. Safety points are only
+  // cleared by retaking the safety course, never by a task.
+  category   String   @default("general")
   note       String?
 
   @@index([memberId])
@@ -75,6 +78,8 @@ model Penalty {
   supervisorId String?  @db.ObjectId
   task         String
   points       Int
+  // Which kind of points it clears: general | safety.
+  category     String   @default("general")
   completed    Boolean  @default(false)
   note         String?
 
@@ -133,6 +138,8 @@ model Choice {
   kind      String
   label     String
   sortOrder Int
+  // The kind of points a violation with this reason adds: general | safety. Not used by penalty tasks.
+  category  String @default("general")
 
   @@unique([kind, label])
 }

@@ -48,6 +48,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         <SeasonNotice season={data.season} isCurrent={data.isCurrentSeason} />
         <ReminderList
           points={data.isCurrentSeason ? summary.outstandingPoints : null}
+          safetyPoints={data.isCurrentSeason ? summary.safety.outstandingPoints : 0}
           settings={data.settings}
           penalties={reminders}
           newViolations={data.violations.filter(isNew).length}
@@ -55,10 +56,14 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         />
         <PointStats
           palette={outstandingPalette(summary.outstandingPoints, data.settings)}
-          first={{ label: t("outstanding"), value: summary.outstandingPoints }}
+          first={{
+            label: t("outstanding"),
+            value: summary.outstandingPoints,
+            help: t("byCategory", { general: summary.general.outstandingPoints, safety: summary.safety.outstandingPoints }),
+          }}
           rest={[
+            { label: t("uncleared"), value: summary.unclearedPoints, help: t("scheduled", { points: summary.scheduledPoints }) },
             { label: t("violationPoints"), value: summary.violationPoints },
-            { label: t("scheduled"), value: summary.scheduledPoints },
             { label: t("completed"), value: summary.completedPoints },
           ]}
         />
@@ -72,7 +77,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         <Stack gap={4}>
           <TitleBar level={2} title={t("penalties")} />
           <PenaltiesPanel rows={own} members={data.members} tasks={data.tasks} timeZone={data.timeZone}
-            isAdmin={viewer.canEdit} fixedMemberId={id} newIds={data.newIds} due={data.due} />
+            isAdmin={viewer.canEdit} fixedMemberId={id} newIds={data.newIds} due={data.due} owed={data.owed} />
         </Stack>
 
         {supervised.length > 0 && (

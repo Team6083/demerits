@@ -3,19 +3,22 @@
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 
-import { Button, Card, Field, HStack, IconButton, Input, List, SimpleGrid, Stack, Text } from "@chakra-ui/react";
+import { Button, Card, Field, HStack, IconButton, Input, List, NativeSelect, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { TitleBar, useAppOutdated } from "@team6083/ui";
 import { LuPlus, LuTrash2 } from "react-icons/lu";
 
-import { createChoiceAction, deleteChoiceAction } from "@/app/actions";
+import { createChoiceAction, deleteChoiceAction, setChoiceCategoryAction } from "@/app/actions";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
-import { useActionMessages } from "@/components/common/feedback";
+import { useActionMessages, useRunAction } from "@/components/common/feedback";
+import { POINT_CATEGORIES } from "@/lib/categories";
 import type { ChoiceDTO } from "@/lib/data/dto";
 import type { ChoiceKind } from "@/lib/validation";
 
 function ChoiceList({ kind, title, description, choices }: { kind: ChoiceKind; title: string; description: string; choices: ChoiceDTO[] }) {
   const t = useTranslations("Choices");
   const tc = useTranslations("Common");
+  const tcat = useTranslations("Categories");
+  const run = useRunAction();
   const { message, fieldMessage } = useActionMessages();
   const outdated = useAppOutdated();
   const [label, setLabel] = useState("");
@@ -45,7 +48,16 @@ function ChoiceList({ kind, title, description, choices }: { kind: ChoiceKind; t
               <List.Root variant="plain" gap={1}>
                 {choices.map((c) => (
                   <List.Item key={c.id} justifyContent="space-between" alignItems="center" borderBottomWidth="1px" py={1}>
-                    <Text>{c.label}</Text>
+                    <Text flex="1">{c.label}</Text>
+                    {kind === "violation_reason" && (
+                      <NativeSelect.Root size="xs" width="auto" me={2} disabled={outdated}>
+                        <NativeSelect.Field aria-label={t("categoryOf", { label: c.label })} value={c.category}
+                          onChange={(e) => void run(() => setChoiceCategoryAction(c.id, e.target.value), t("categorySaved"))}>
+                          {POINT_CATEGORIES.map((value) => <option key={value} value={value}>{tcat(value)}</option>)}
+                        </NativeSelect.Field>
+                        <NativeSelect.Indicator />
+                      </NativeSelect.Root>
+                    )}
                     <IconButton size="xs" variant="ghost" colorPalette="red" aria-label={tc("delete")} onClick={() => setDeleting(c)}>
                       <LuTrash2 />
                     </IconButton>

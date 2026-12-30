@@ -94,12 +94,13 @@
       "duplicate": "已經有了",
       "unknown_field": "不接受這個欄位",
       "inactive": "這位隊員已離隊，請重新選擇",
-      "too_many": "一次最多選 100 位"
+      "too_many": "一次最多選 100 位",
+      "exceeds_outstanding": "超過這位隊員這一類還沒安排的點數，最多消到 0 點"
     }
   },
   "Overview": {
     "title": "總覽",
-    "description": "每位隊員的點數。未安排的點數表示還需要安排處罰。",
+    "description": "每位隊員的點數。「未安排」是還需要安排處罰的點數；「未消」還包括已經安排、但還沒做完的點數。",
     "searchPlaceholder": "搜尋姓名、組別、職務",
     "emptyTitle": "還沒有隊員",
     "showInactive": "顯示已離隊的隊員",
@@ -111,27 +112,30 @@
       "scheduled": "已安排",
       "completed": "已完成",
       "outstanding": "未安排",
-      "teams": "隊伍"
+      "teams": "隊伍",
+      "uncleared": "未消"
     },
     "stats": {
       "violationPoints": "違規點數",
       "violationCount": "共 {count} 筆違規",
       "outstanding": "未安排點數",
       "owing": "{count, plural, =0 {沒有人需要安排處罰} other {# 位隊員需要安排處罰}}",
-      "scheduled": "已安排處罰的點數",
-      "completed": "已完成處罰的點數"
+      "scheduled": "其中 {points} 點已安排，還沒做完",
+      "completed": "已完成處罰的點數",
+      "uncleared": "未消點數"
     },
     "warnedOnly": "只顯示未安排點數達到 {points} 點的隊員",
     "schedule": "安排處罰",
     "showOthers": "顯示其他 {count} 位沒有未安排點數的隊員",
     "showOwingOnly": "只顯示需要安排處罰的隊員",
-    "phoneLine": "違規 {violations}・已安排 {scheduled}・已完成 {completed}",
+    "phoneLine": "未消 {uncleared}・違規 {violations}・已安排 {scheduled}・已完成 {completed}",
     "phoneSort": {
       "label": "排序",
       "outstanding": "排序：未安排點數（多到少）",
       "violations": "排序：違規點數（多到少）",
       "name": "排序：姓名"
-    }
+    },
+    "safetyPoints": "含安全類 {points}"
   },
   "Violations": {
     "title": "違規紀錄",
@@ -150,9 +154,11 @@
       "member": "隊員",
       "reason": "原因",
       "points": "點數",
-      "members": "隊員"
+      "members": "隊員",
+      "category": "分類"
     },
-    "addMany": "新增 {count} 筆"
+    "addMany": "新增 {count} 筆",
+    "categoryHelp": "選原因時會自動帶入。安全類點數只能用重上安全課消除。"
   },
   "MemberPicker": {
     "search": "搜尋姓名",
@@ -194,23 +200,28 @@
       "task": "處罰項目",
       "points": "消除點數",
       "status": "狀態",
-      "completed": "已完成"
+      "completed": "已完成",
+      "category": "消除哪一類點數"
     },
     "due": {
       "overdue": "過期 {days} 天",
       "today": "今天",
       "soon": "{days} 天後"
-    }
+    },
+    "pointsOwed": "這位隊員這一類還有 {points} 點沒安排",
+    "safetyHelp": "安全類點數只能用重上安全課消除，上一次課消掉當時所有的安全類點數。"
   },
   "Member": {
     "violationPoints": "違規點數",
-    "scheduled": "已安排處罰的點數",
+    "scheduled": "其中 {points} 點已安排，還沒做完",
     "completed": "已完成處罰的點數",
     "outstanding": "未安排點數",
     "violations": "違規紀錄",
     "penalties": "處罰紀錄",
     "supervised": "負責監督的處罰",
-    "you": "你"
+    "you": "你",
+    "uncleared": "未消點數",
+    "byCategory": "一般類 {general}・安全類 {safety}"
   },
   "Members": {
     "title": "隊員",
@@ -253,9 +264,11 @@
     "deleteTitle": "要從清單移除嗎？",
     "deleteMessage": "之後不能再選「{label}」，已經使用它的紀錄不受影響。",
     "reasonsTitle": "違規原因",
-    "reasonsDescription": "新增違規紀錄時可以選的原因",
+    "reasonsDescription": "新增違規紀錄時可以選的原因。設成「安全類」的原因，點數只能用重上安全課消除。",
     "tasksTitle": "處罰項目",
-    "tasksDescription": "安排處罰時可以選的項目"
+    "tasksDescription": "安排處罰時可以選的項目",
+    "categoryOf": "「{label}」的分類",
+    "categorySaved": "已更改分類，之後新增的違規會照新的分類"
   },
   "Seasons": {
     "title": "賽季",
@@ -354,7 +367,8 @@
       "dueSoonDays": "提前提醒天數",
       "email": "Email",
       "teams": "隊伍",
-      "synced": "依 Keycloak 群組在隊"
+      "synced": "依 Keycloak 群組在隊",
+      "category": "分類"
     },
     "syncActor": "Keycloak 群組同步"
   },
@@ -384,11 +398,12 @@
       "no_email": "你的帳號沒有經過驗證的 email。請到隊上帳號系統確認 email 後，登出再重新登入。",
       "not_listed": "你的帳號 email（{email}）不在隊員名單上。請幹部在隊員資料填上這個 email，之後重新整理頁面就會出現你的點數。",
       "taken": "隊員名單上有你的 email，但那位隊員已經連到另一個帳號。請找幹部解除舊的連結。"
-    }
+    },
+    "safety": "有 {points} 點安全類點數還沒安排，必須重上安全課才能消除，請找幹部安排。"
   },
   "Settings": {
     "title": "提醒設定",
-    "description": "設定未安排點數到多少要提醒，以及處罰前幾天開始提醒。未安排點數是本季違規點數扣掉已經安排或完成處罰的點數，也就是還沒消掉的點數。",
+    "description": "設定未安排點數到多少要提醒，以及處罰前幾天開始提醒。未安排點數是本季違規點數扣掉已經安排或完成處罰的點數。",
     "fields": {
       "warnPoints": "提醒門檻（黃色）",
       "alertPoints": "警告門檻（紅色）",
@@ -402,5 +417,9 @@
     "alertError": "要介於 1 到 100，而且比提醒門檻大",
     "dueSoonHelp": "0 表示只在處罰當天提醒",
     "dueSoonError": "要介於 0 到 30"
+  },
+  "Categories": {
+    "general": "一般類",
+    "safety": "安全類"
   }
 }

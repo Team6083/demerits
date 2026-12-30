@@ -4,13 +4,17 @@
 import type { Prisma } from "@/generated/prisma";
 import { type ActionResult, fail, ok } from "../action-result";
 import { diffChanges } from "../audit";
+import type { PointCategory } from "../categories";
 import prisma from "../prisma";
 import { DEFAULT_SETTINGS } from "../reminders";
+import { currentSeason, dateFilter, seasonRanges } from "../seasons";
+import { pointsOf } from "../summary";
 import type { ChoiceKind, MemberInput, NewViolationsInput, PenaltyInput, SeasonInput, SettingsInput, ViolationInput } from "../validation";
+import { transact } from "./transaction";
 
 const MEMBER_FIELDS = ["name", "position", "group", "teams", "note", "active", "email"] as const;
-const VIOLATION_FIELDS = ["occurredAt", "memberId", "reason", "points", "note"] as const;
-const PENALTY_FIELDS = ["scheduledOn", "memberId", "supervisorId", "task", "points", "completed", "note"] as const;
+const VIOLATION_FIELDS = ["occurredAt", "memberId", "reason", "points", "category", "note"] as const;
+const PENALTY_FIELDS = ["scheduledOn", "memberId", "supervisorId", "task", "points", "category", "completed", "note"] as const;
 const SEASON_FIELDS = ["name", "startsOn"] as const;
 export const LINK_FIELDS = ["memberId", "accountName", "email"] as const;
 const SETTINGS_FIELDS = ["warnPoints", "alertPoints", "dueSoonDays"] as const;
@@ -240,7 +244,7 @@ export async function createViolations(input: NewViolationsInput, actor: string)
   ];
   if (fields.length > 0) return fail("invalid_request", { fields });
 
-  return prisma.$transaction(async (tx) => {
+  return transact(async (tx) => {
     const numbers = await nextNumbers(tx, "violation", memberIds.length);
     const ids: string[] = [];
     for (const [i, memberId] of memberIds.entries()) {
@@ -278,6 +282,31 @@ export async function deleteViolation(id: string, version: number, actor: string
 
 // ---- Penalties ----
 
+/**
+ * One member's points by category in the season `date` falls in, `exceptPenalty` left out. Read inside the
+ * transaction that adds the penalty: adding one also takes the next number, so two at once collide and the second
+ * runs again with the first one counted.
+ */
+export async function pointsInSeason(tx: Prisma.TransactionClient, memberId: string, date: Date, exceptPenalty?: string) {
+  const range = dateFilter(currentSeason(seasonRanges(await tx.season.findMany()), date));
+  const violations = await tx.violation.findMany({ where: { memberId, occurredAt: range }, select: { points: true, category: true } });
+  const penalties = await tx.penalty.findMany({
+    where: { memberId, scheduledOn: range, ...(exceptPenalty ? { id: { not: exceptPenalty } } : {}) },
+    select: { points: true, category: true, completed: true },
+  });
+  return pointsOf(violations, penalties);
+}
+
+type Covers = { memberId: string; scheduledOn: Date; points: number; category: PointCategory };
+
+/** A penalty clears at most the points of its category still outstanding: members never go below 0. */
+async function exceedsOutstanding(tx: Prisma.TransactionClient, input: Covers, exceptPenalty?: string): Promise<boolean> {
+  const points = await pointsInSeason(tx, input.memberId, input.scheduledOn, exceptPenalty);
+  return input.points > points[input.category].outstandingPoints;
+}
+
+const TOO_MANY_POINTS = [{ field: "points", code: "exceeds_outstanding" }];
+
 export async function createPenalty(input: PenaltyInput, actor: string): Promise<ActionResult<{ id: string }>> {
   const fields = [
     ...await checkMembers([input.memberId, input.supervisorId], ["memberId", "supervisorId"]),
@@ -285,7 +314,8 @@ export async function createPenalty(input: PenaltyInput, actor: string): Promise
   ];
   if (fields.length > 0) return fail("invalid_request", { fields });
 
-  return prisma.$transaction(async (tx) => {
+  return transact(async (tx) => {
+    if (await exceedsOutstanding(tx, input)) return fail("invalid_request", { fields: TOO_MANY_POINTS });
     const [number] = await nextNumbers(tx, "penalty", 1);
     const data = { ...input, number };
     const penalty = await tx.penalty.create({ data });
@@ -304,6 +334,10 @@ export async function updatePenalty(id: string, version: number, input: PenaltyI
     ),
     ...await checkChoice("penalty_task", input.task, "task", before?.task),
   ];
+  // Penalties from before the limit may be above it: they can still be edited, just not made to cover more.
+  const coversMore = before && (input.points > before.points || input.memberId !== before.memberId || input.category !== before.category
+    || input.scheduledOn.getTime() !== before.scheduledOn.getTime());
+  if (coversMore && fields.length === 0 && await exceedsOutstanding(prisma, input, id)) fields.push(...TOO_MANY_POINTS);
   if (before && fields.length > 0) return fail("invalid_request", { fields });
   return updateVersioned("penalty", before, version, input, PENALTY_FIELDS, actor, (tx) =>
     tx.penalty.updateMany({ where: { id, version }, data: { ...input, version: { increment: 1 } } }));
@@ -338,6 +372,21 @@ export async function createChoice(kind: ChoiceKind, label: string, actor: strin
   return prisma.$transaction(async (tx) => {
     const choice = await tx.choice.create({ data: { kind, label, sortOrder: (last?.sortOrder ?? 0) + 1 } });
     await audit(tx, { actor, action: "create", objectType: "choice", objectId: choice.id, changes: diffChanges(null, { kind, label }, ["kind", "label"]) });
+    return ok();
+  });
+}
+
+/**
+ * Changes which kind of points a violation reason adds. Violations already recorded keep theirs. There are only two
+ * categories, so asking for the one it already has means someone else just changed it.
+ */
+export async function setChoiceCategory(id: string, category: PointCategory, actor: string): Promise<ActionResult> {
+  const before = await prisma.choice.findUnique({ where: { id } });
+  if (!before || before.kind !== "violation_reason") return fail("not_found");
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.choice.updateMany({ where: { id, category: { not: category } }, data: { category } });
+    if (count === 0) return fail("version_conflict");
+    await audit(tx, { actor, action: "update", objectType: "choice", objectId: id, changes: diffChanges(before, { ...before, category }, ["category"]) });
     return ok();
   });
 }

@@ -18,6 +18,7 @@ export default async function OverviewReminders(props: {
   showUnlinked: boolean;
   /** The viewer's outstanding points; null when the page shows an earlier season. */
   points: number | null;
+  safetyPoints: number;
   settings: ReminderSettings;
   penalties: PenaltyReminder[];
   newViolations: number;
@@ -51,7 +52,7 @@ export default async function OverviewReminders(props: {
         </Alert.Root>
       )}
       {link.status === "linked" && (
-        <ReminderList points={props.points} settings={props.settings} penalties={props.penalties}
+        <ReminderList points={props.points} safetyPoints={props.safetyPoints} settings={props.settings} penalties={props.penalties}
           newViolations={props.newViolations} newPenalties={props.newPenalties}
           header={(
             <HStack justify="space-between" wrap="wrap" gap={2}>
