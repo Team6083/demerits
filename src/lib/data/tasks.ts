@@ -12,6 +12,7 @@ import { type ClaimBlock, claimBlock, claimsCloseAt, pointsForMissing, pointsToC
 import type { AssignInput, ReportInput, ReturnInput, TaskInput, TaskTextInput } from "../validation";
 import { toLocalDate } from "../zoned-time";
 import { audit, getSettings, listSeasons, nextNumbers, NUMBERED, PENALTY_FIELDS, updateVersioned, VIOLATION_FIELDS } from "./records";
+import { queueSlack } from "./slack-messages";
 import { transact } from "./transaction";
 
 const REPORT_FIELDS = ["title", "description", "photoUrl", "desiredBy", "reviewBy", "reporterName", "reporterMemberId", "status"] as const;
@@ -81,6 +82,7 @@ export async function createReport(input: ReportInput, person: Person, timeZone:
     };
     const report = await tx.taskReport.create({ data });
     await audit(tx, { actor: person.actor, action: "create", objectType: "report", objectId: report.id, changes: diffChanges(null, data, [...NUMBERED, ...REPORT_FIELDS]) });
+    await queueSlack(tx, "report_added", { reportId: report.id });
     return ok({ id: report.id });
   });
 }
@@ -152,6 +154,7 @@ export async function publishTask(input: TaskInput, source: TaskSource, actor: s
     const data = { ...input, number, publishedAt, claimsCloseAt: closeAt, status: "open", createdBy: actor, reportId: source.report?.id ?? null, republishedFromId: original?.id ?? null };
     const task = await tx.task.create({ data });
     await audit(tx, { actor, action: "create", objectType: "task", objectId: task.id, changes: diffChanges(null, { ...data, reportNumber, republishedFrom: original?.number }, [...NUMBERED, ...TASK_FIELDS, "reportNumber", "republishedFrom"]) });
+    await queueSlack(tx, "task_published", { taskId: task.id });
     return ok({ id: task.id });
   });
 }
@@ -182,6 +185,7 @@ export async function cancelTask(id: string, version: number, reason: string, of
     for (const assignment of going) await settle(tx, assignment, { status: "cancelled", resolveNote: reason }, actor);
     await tx.taskHold.deleteMany({ where: { taskId: id } });
     await audit(tx, { actor, action: "update", objectType: "task", objectId: id, changes: diffChanges(before, { ...before, ...after }, ["status", "cancelReason"]) });
+    await queueSlack(tx, "task_cancelled", { taskId: id });
     return ok();
   });
 }
@@ -262,6 +266,7 @@ export function confirmWork(id: string, version: number, officer: Person): Promi
   return decide(id, version, ["submitted"], officer, async (tx, assignment, task) => {
     await settle(tx, assignment, { status: "done" }, officer.actor);
     await closeIfSettled(tx, task, officer.actor);
+    await queueSlack(tx, "work_done", { taskId: task.id, assignmentId: assignment.id });
     return ok();
   });
 }
@@ -286,6 +291,7 @@ export async function returnWork(id: string, version: number, input: ReturnInput
       });
     }
     await changeAssignment(tx, assignment, { status: "active", returnNote: input.reason, dueAt }, officer.actor);
+    await queueSlack(tx, "work_returned", { taskId: assignment.taskId, assignmentId: assignment.id });
     return ok();
   });
 }
@@ -487,6 +493,7 @@ export async function assignTask(id: string, version: number, input: AssignInput
         actor, action: "update", objectType: "task", objectId: id,
         changes: [...diffChanges(task, { ...task, ...after }, ["status", "slots"]), { field: "assignedTo", from: null, to: assignedTo }],
       });
+      await queueSlack(tx, "task_assigned", { taskId: id });
       return ok();
     });
   } catch (error) {

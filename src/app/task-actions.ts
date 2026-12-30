@@ -1,7 +1,8 @@
 "use server";
 
-import { fail } from "@/lib/action-result";
+import { type ActionResult, fail } from "@/lib/action-result";
 import { getTimeZone } from "@/lib/config";
+import { dropSlack, resendSlack, sendQueuedSlack } from "@/lib/data/slack-messages";
 import * as tasks from "@/lib/data/tasks";
 import { adminAction, badVersion, isId, isVersion, officerAction, personAction } from "@/lib/server-action";
 import { parseAssignInput, parseEvidenceInput, parseReasonInput, parseReportInput, parseReturnInput, parseTaskInput, parseTaskTextInput } from "@/lib/validation";
@@ -14,7 +15,7 @@ export async function createReportAction(input: Input) {
   return personAction("createReport", async (person) => {
     const parsed = parseReportInput(input, getTimeZone());
     if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
-    return tasks.createReport(parsed.value, person, getTimeZone());
+    return withSlack(tasks.createReport(parsed.value, person, getTimeZone()));
   });
 }
 
@@ -43,7 +44,7 @@ export async function publishTaskAction(input: Input, source: tasks.TaskSource =
     if (report && !isVersion(report.version)) return badVersion();
     const parsed = parseTaskInput(input, getTimeZone());
     if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
-    return tasks.publishTask(parsed.value, { ...(report ? { report: { id: report.id, version: report.version } } : {}), republishedFrom }, actor);
+    return withSlack(tasks.publishTask(parsed.value, { ...(report ? { report: { id: report.id, version: report.version } } : {}), republishedFrom }, actor));
   });
 }
 
@@ -63,7 +64,7 @@ export async function cancelTaskAction(id: string, version: number, input: Input
     if (!isVersion(version)) return badVersion();
     const parsed = parseReasonInput(input);
     if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
-    return tasks.cancelTask(id, version, parsed.value.reason, officer);
+    return withSlack(tasks.cancelTask(id, version, parsed.value.reason, officer));
   });
 }
 
@@ -85,7 +86,7 @@ export async function assignTaskAction(id: string, version: number, input: Input
     if (!isVersion(version)) return badVersion();
     const parsed = parseAssignInput(input);
     if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
-    return tasks.assignTask(id, version, parsed.value, actor);
+    return withSlack(tasks.assignTask(id, version, parsed.value, actor));
   });
 }
 
@@ -103,7 +104,7 @@ export async function submitWorkAction(id: string, version: number, input: Input
 }
 
 export async function confirmWorkAction(id: string, version: number) {
-  return officerAction("confirmWork", async (officer) => (!isId(id) ? fail("not_found") : isVersion(version) ? tasks.confirmWork(id, version, officer) : badVersion()));
+  return officerAction("confirmWork", async (officer) => (!isId(id) ? fail("not_found") : isVersion(version) ? withSlack(tasks.confirmWork(id, version, officer)) : badVersion()));
 }
 
 export async function returnWorkAction(id: string, version: number, input: Input) {
@@ -112,7 +113,7 @@ export async function returnWorkAction(id: string, version: number, input: Input
     if (!isVersion(version)) return badVersion();
     const parsed = parseReturnInput(input, getTimeZone());
     if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
-    return tasks.returnWork(id, version, parsed.value, officer);
+    return withSlack(tasks.returnWork(id, version, parsed.value, officer));
   });
 }
 
@@ -128,4 +129,21 @@ export async function cancelAssignmentAction(id: string, version: number, input:
     if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
     return tasks.cancelAssignment(id, version, parsed.value.reason, officer);
   });
+}
+
+// ---- Slack ----
+
+/** Sends the message a change queued, once it is saved. The change stands whether or not that works. */
+async function withSlack<T>(change: Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+  const result = await change;
+  if (result.ok) await sendQueuedSlack();
+  return result;
+}
+
+export async function resendSlackAction(id: string) {
+  return adminAction("resendSlack", async () => (isId(id) ? resendSlack(id) : fail("not_found")));
+}
+
+export async function dropSlackAction(id: string) {
+  return adminAction("dropSlack", async () => (isId(id) ? dropSlack(id) : fail("not_found")));
 }

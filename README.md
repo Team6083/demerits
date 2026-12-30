@@ -59,6 +59,9 @@ Members clear general points by doing tasks:
    to publish the task again opens, for as many people as did not finish. With a good reason the officer cancels that
    person's part instead, which does not count.
 
+With Slack set up, the app posts about new reports, tasks, who does them and how it went; see
+[docs/configuration.md](docs/configuration.md#slack-messages).
+
 The numbers above are the defaults; admins change them under Rules and reminders. A task keeps the numbers it was
 published with.
 

@@ -5,6 +5,7 @@
  * container image can be configured per environment. Use this module on the server only.
  */
 
+import { SUPPORTED_LOCALES } from "@/i18n/locales";
 import { parseTokenAlgorithms } from "./auth-roles";
 import { parseSyncRules, type SyncRule } from "./team-sync-rules";
 
@@ -63,6 +64,45 @@ export function getTeamSyncRules(env: Env = process.env): SyncRule[] {
 /** The access token claim that lists the person's groups (`OIDC_GROUPS_CLAIM`, a dot path; default `groups`). */
 export function getGroupsClaim(env: Env = process.env): string {
   return read(env, "OIDC_GROUPS_CLAIM") ?? "groups";
+}
+
+/** The settings the Slack messages need: all of them, or none to leave Slack off. */
+const SLACK_SETTINGS = ["SLACK_WEBHOOK_URL", "SLACK_REPORTS_CHANNEL_ID", "SLACK_CLAIMS_CHANNEL_ID", "SLACK_ASSIGNMENTS_CHANNEL_ID", "PUBLIC_BASE_URL"] as const;
+
+export type SlackConfig = {
+  /** A secret: whoever has it can post. Never log it. */
+  webhookUrl: string;
+  reportsChannel: string;
+  claimsChannel: string;
+  assignmentsChannel: string;
+  /** The address people open the app at, for links. */
+  baseUrl: string;
+  locale: string;
+};
+
+/** Where to post to Slack, or null when it is not set up. */
+export function getSlackConfig(env: Env = process.env): SlackConfig | null {
+  const [webhookUrl, reportsChannel, claimsChannel, assignmentsChannel, baseUrl] = SLACK_SETTINGS.map((name) => read(env, name));
+  if (!webhookUrl || !reportsChannel || !claimsChannel || !assignmentsChannel || !baseUrl) return null;
+  return { webhookUrl, reportsChannel, claimsChannel, assignmentsChannel, baseUrl, locale: read(env, "SLACK_LOCALE") ?? "en" };
+}
+
+function slackErrors(env: Env): string[] {
+  const missing = SLACK_SETTINGS.filter((name) => !read(env, name));
+  if (missing.length === SLACK_SETTINGS.length) return [];
+  const errors = missing.map((name) => `${name} is required for Slack messages: set all of ${SLACK_SETTINGS.join(", ")}, or none`);
+  for (const name of ["SLACK_WEBHOOK_URL", "PUBLIC_BASE_URL"] as const) {
+    const value = read(env, name);
+    // Without the value: the webhook's address is a secret.
+    if (value && !isHttpsOrigin(value)) errors.push(`${name} must be an https URL`);
+  }
+  for (const name of SLACK_SETTINGS.filter((setting) => setting.endsWith("_CHANNEL_ID"))) {
+    const value = read(env, name);
+    if (value && !/^[CG][A-Z0-9]{6,}$/.test(value)) errors.push(`${name} must be a channel ID (such as C0123456789), not a name`);
+  }
+  const locale = read(env, "SLACK_LOCALE");
+  if (locale && !SUPPORTED_LOCALES.includes(locale)) errors.push(`SLACK_LOCALE "${locale}" is not one of ${SUPPORTED_LOCALES.join(", ")}`);
+  return errors;
 }
 
 function isValidTimeZone(zone: string): boolean {
@@ -148,7 +188,8 @@ export function validateConfig(env: Env = process.env): { errors: string[]; warn
     warnings.push("ALLOWED_ROLES is not set: everyone who can sign in to the realm can read every record");
   }
   const syncRules = parseSyncRules(env.TEAM_SYNC_RULES);
-  errors.push(...syncRules.errors);
+  errors.push(...syncRules.errors, ...slackErrors(env));
+  const slack = getSlackConfig(env);
 
   const set = (name: string) => (read(env, name) ? "set" : "unset");
   const summary = [
@@ -164,6 +205,16 @@ export function validateConfig(env: Env = process.env): { errors: string[]; warn
     `ALLOWED_ROLES=${allowedRoles.join(",") || "(no restriction: everyone who can sign in)"}`,
     `TEAM_SYNC_RULES=${syncRules.rules.map((r) => `${r.match}=${r.team}`).join(",") || "(unset: teams are kept by hand only)"}`,
     ...(syncRules.rules.some((r) => r.source === "group") ? [`OIDC_GROUPS_CLAIM=${getGroupsClaim(env)}`] : []),
+    ...(slack
+      ? [
+        "SLACK_WEBHOOK_URL=set",
+        `SLACK_REPORTS_CHANNEL_ID=${slack.reportsChannel}`,
+        `SLACK_CLAIMS_CHANNEL_ID=${slack.claimsChannel}`,
+        `SLACK_ASSIGNMENTS_CHANNEL_ID=${slack.assignmentsChannel}`,
+        `SLACK_LOCALE=${slack.locale}`,
+        `PUBLIC_BASE_URL=${slack.baseUrl}`,
+      ]
+      : ["SLACK_WEBHOOK_URL=(unset: Slack messages are off)"]),
     `ORG_NAME=${getOrgName(env) || "unset"}`,
     `TZ=${tz ?? `${getTimeZone()} (unset)`}`,
     `LOG_LEVEL=${getLogLevel(env)}`,

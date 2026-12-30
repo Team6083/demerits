@@ -84,7 +84,8 @@
       "ranking_changed": "順位或點數剛剛變了，請看過新的結果再確認一次。",
       "task_overdue": "這項任務已經過了完成期限，不能再指派。請取消後重新公告。",
       "managed_by_task": "這筆紀錄是任務產生的，請到任務頁操作。",
-      "own_task": "你不能處理自己的任務，請另一位幹部來做。"
+      "own_task": "你不能處理自己的任務，請另一位幹部來做。",
+      "slack_failed": "還是發不到 Slack，請稍後再試，或自己到 Slack 貼。"
     },
     "blocked_by_dependency": "還有{list}記著這位隊員，所以不能刪除，請改成「已離隊」。",
     "blockers": {
@@ -634,7 +635,7 @@
       "waiting": "認領已截止",
       "waitingHelp": "等幹部確認人選。",
       "selected": "你入選了，可以開始",
-      "selectedHelp": "開始前先拍照。完成後把前後對照的照片貼到 Slack，再回到這裡交件。",
+      "selectedHelp": "開始前先拍照。完成後把前後對照的照片貼到 Slack 執行公告的討論串，再回到這裡交件。",
       "notSelected": "這次沒有入選",
       "notSelectedHelp": "你可以馬上認領別的任務。",
       "returned": "需要補做",
@@ -721,6 +722,47 @@
       "cancelTitle": "取消{name}的部分",
       "cancelHelp": "用在有正當理由時。點數回到未安排，不算沒做完。只有本人和幹部看得到原因。",
       "cancelled": "已取消"
+    }
+  },
+  "Slack": {
+    "label": "{label}：",
+    "listSeparator": "、",
+    "report": "新的任務回報：{title}",
+    "desiredBy": "希望完成日期",
+    "reporter": "回報人",
+    "openReports": "到系統審查",
+    "published": "新任務：{title}",
+    "standard": "完成標準",
+    "points": "每人點數",
+    "pointsValue": "{points} 點",
+    "slots": "名額",
+    "slotsValue": "{slots} 人",
+    "claimsCloseAt": "認領截止",
+    "dueAt": "完成期限",
+    "claim": "到系統認領",
+    "assigned": "執行公告：{title}",
+    "people": "執行的人",
+    "assignedHelp": "開始前先拍照。完成後把前後對照的照片貼在這則訊息的討論串，再到系統交件。",
+    "openTask": "看這項任務",
+    "done": "{name}完成了「{title}」，消了 {points} 點",
+    "returned": "{name}的「{title}」需要補做",
+    "returnedHelp": "原因請到系統看。",
+    "cancelled": "任務「{title}」已取消"
+  },
+  "SlackUnsent": {
+    "title": "尚未發到 Slack",
+    "help": "資料已經存好了。重發前先看一下頻道，連線中斷時訊息有可能其實已經發出去。",
+    "resend": "重發",
+    "resent": "已發到 Slack",
+    "drop": "不用發了",
+    "dropped": "已略過",
+    "kinds": {
+      "report_added": "新回報的通知",
+      "task_published": "任務公告",
+      "task_assigned": "執行公告",
+      "work_done": "完成的通知",
+      "work_returned": "退回補做的通知",
+      "task_cancelled": "取消的通知"
     }
   }
 }

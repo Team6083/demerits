@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { maskConnectionString, parseCommaList, validateConfig } from "./config";
+import { getSlackConfig, maskConnectionString, parseCommaList, validateConfig } from "./config";
 
 const valid = {
   DATABASE_URL: "mongodb://user:secret@db:27017/demerits?replicaSet=rs0",
@@ -72,5 +72,37 @@ describe("helpers", () => {
   it("masks only the password of a connection string", () => {
     expect(maskConnectionString("mongodb://u:p@h:1/db")).toBe("mongodb://u:***@h:1/db");
     expect(maskConnectionString("not a url")).toBe("(unparseable)");
+  });
+});
+
+describe("Slack settings", () => {
+  const slack = {
+    SLACK_WEBHOOK_URL: "https://bot.example.test/services/W1/very-private",
+    SLACK_REPORTS_CHANNEL_ID: "C0000REPORTS",
+    SLACK_CLAIMS_CHANNEL_ID: "C00000CLAIMS",
+    SLACK_ASSIGNMENTS_CHANNEL_ID: "G000000TASKS",
+    PUBLIC_BASE_URL: "https://demerits.example.test",
+  };
+
+  it("are off when none is set, and the log says so", () => {
+    const { errors, summary } = validateConfig(valid);
+    expect(errors).toEqual([]);
+    expect(summary).toContain("Slack messages are off");
+    expect(getSlackConfig(valid)).toBeNull();
+  });
+
+  it("are used when all are set, without the webhook's address in the log", () => {
+    const { errors, summary } = validateConfig({ ...valid, ...slack });
+    expect(errors).toEqual([]);
+    expect(summary).toContain("SLACK_WEBHOOK_URL=set");
+    expect(summary).not.toContain("very-private");
+    expect(getSlackConfig({ ...slack, SLACK_LOCALE: "zh-TW" })).toMatchObject({ claimsChannel: "C00000CLAIMS", locale: "zh-TW" });
+  });
+
+  it("must be complete and well-formed", () => {
+    expect(validateConfig({ ...valid, SLACK_WEBHOOK_URL: slack.SLACK_WEBHOOK_URL }).errors).toHaveLength(4);
+    const { errors } = validateConfig({ ...valid, ...slack, SLACK_WEBHOOK_URL: "http://bot.example.test/very-private", SLACK_CLAIMS_CHANNEL_ID: "#claims", SLACK_LOCALE: "fr" });
+    expect(errors).toHaveLength(3);
+    expect(errors.join()).not.toContain("very-private");
   });
 });

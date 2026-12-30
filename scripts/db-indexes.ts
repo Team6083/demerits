@@ -39,6 +39,8 @@ export const INDEXES: IndexSpec[] = [
   spec("TaskAssignment", ["taskId"], false),
   spec("TaskAssignment", ["memberId"], false),
   spec("TaskHold", ["taskId"], false),
+  spec("SlackMessage", ["status"], false),
+  spec("SlackMessage", ["taskId"], false),
   spec("AuditEntry", ["at"], false),
   spec("AuditEntry", ["objectType", "objectId"], false),
 ];
