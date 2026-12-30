@@ -470,7 +470,28 @@
       "not_listed": "你的帳號 email（{email}）不在隊員名單上。請幹部在隊員資料填上這個 email，之後重新整理頁面就會出現你的點數。",
       "taken": "隊員名單上有你的 email，但那位隊員已經連到另一個帳號。請找幹部解除舊的連結。"
     },
-    "safety": "有 {points} 點安全類點數還沒安排，必須重上安全課才能消除，請找幹部安排。"
+    "safety": "有 {points} 點安全類點數還沒安排，必須重上安全課才能消除，請找幹部安排。",
+    "task": {
+      "claimed": "你認領了「{title}」，截止後由幹部確認人選。",
+      "waiting": "你認領的「{title}」正在等幹部確認人選。",
+      "selected": "你要做「{title}」，",
+      "returned": "「{title}」被退回，需要補做，",
+      "submitted": "「{title}」已經交件，等幹部確認。",
+      "due": "{overdue, select, true {期限 {due} 已經過了，還沒交件。} other {期限 {due}{days, plural, =0 {，就是今天。} other {，還有 # 天。}}}}",
+      "open": "看這項任務",
+      "claimable": "現在有 {count} 項任務可以認領。",
+      "openAll": "看任務"
+    },
+    "officer": {
+      "reports": "{count} 筆任務回報等待審查{late, plural, =0 {。} other {，其中 # 筆已經超過審查期限。}}",
+      "waiting": "{count} 項任務認領已截止，等待確認人選。",
+      "submitted": "{count} 份交件等待確認。",
+      "overdue": "{count} 個人過了期限還沒交件。",
+      "left": "{count} 位已離隊的隊員手上還有任務，請取消他們的部分。",
+      "unsent": "{count} 則訊息還沒發到 Slack。",
+      "reportsPage": "回報",
+      "longUncleared": "{count} 位隊員有一般類點數超過 {days} 天還沒安排，請直接指派任務。"
+    }
   },
   "Settings": {
     "title": "規則與提醒",
@@ -487,7 +508,8 @@
       "reviewHours": "回報幾小時內要審查",
       "sameDayReviewDays": "希望幾天內完成的回報要當天審查",
       "missedFrom": "本季第幾次沒做完起加點",
-      "missedPoints": "每次加幾點"
+      "missedPoints": "每次加幾點",
+      "unclearedDays": "一般類點數幾天沒安排，就由幹部直接指派任務"
     },
     "pointsValue": "{points} 點",
     "daysValue": "{days, plural, =0 {只在當天提醒} other {# 天}}",
@@ -510,7 +532,8 @@
       "reviewHours": "{value} 小時",
       "sameDayReviewDays": "{value} 天",
       "missedFrom": "第 {value} 次",
-      "missedPoints": "{value} 點"
+      "missedPoints": "{value} 點",
+      "unclearedDays": "超過 {value} 天"
     }
   },
   "Categories": {
@@ -681,7 +704,7 @@
     "clears": "消 {points} 點（未安排 {outstanding} 點）",
     "directTitle": "直接指派",
     "placesLeft": "還缺 {count} 人",
-    "directHelp": "只列出有一般類點數、手上沒有任務的隊員。",
+    "directHelp": "只列出有一般類點數、手上沒有任務的隊員。太久沒消的排前面，再來是點數多的。",
     "directEmpty": "目前沒有可以指派的人。可以減少名額，或取消任務。",
     "fewerSlots": "不再找人，名額減少為 {count} 人",
     "assignHelp": "確認後會替每個人安排一筆未完成的處罰，點數以現在為準，之後不會重算。",
@@ -722,7 +745,8 @@
       "cancelTitle": "取消{name}的部分",
       "cancelHelp": "用在有正當理由時。點數回到未安排，不算沒做完。只有本人和幹部看得到原因。",
       "cancelled": "已取消"
-    }
+    },
+    "longUncleared": "太久沒消"
   },
   "Slack": {
     "label": "{label}：",
@@ -763,6 +787,21 @@
       "work_done": "完成的通知",
       "work_returned": "退回補做的通知",
       "task_cancelled": "取消的通知"
+    }
+  },
+  "MemberTasks": {
+    "title": "任務",
+    "missed": "這個賽季有 {count} 次沒做完",
+    "line": "第 {number} 號・{date}",
+    "status": {
+      "active": "執行中",
+      "submitted": "已交件",
+      "done": "完成",
+      "missed": "沒做完",
+      "cancelled": "已取消",
+      "pending": "已認領",
+      "not_selected": "沒入選",
+      "withdrawn": "已撤回"
     }
   }
 }

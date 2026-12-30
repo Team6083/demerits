@@ -9,6 +9,7 @@ import SeasonNotice from "@/components/records/SeasonNotice";
 import SeasonPicker from "@/components/records/SeasonPicker";
 import SummaryPanel from "@/components/records/SummaryPanel";
 import { loadAccountLink, loadAdminReminders, loadPenaltyReminders, loadRecords } from "@/lib/data/page-data";
+import { loadMemberTaskReminders, loadOfficerTaskReminders } from "@/lib/data/task-reminders";
 
 export default async function OverviewPage() {
   const gate = await pageViewer();
@@ -22,6 +23,10 @@ export default async function OverviewPage() {
     viewer.canEdit ? loadAdminReminders() : null,
   ]);
   const myId = link.status === "linked" ? link.memberId : null;
+  const [tasks, officer] = await Promise.all([
+    myId ? loadMemberTaskReminders(myId) : null,
+    viewer.canEdit ? loadOfficerTaskReminders(myId) : null,
+  ]);
   const mine = myId ? data.summary.find((s) => s.id === myId) : undefined;
   const isMyNew = (r: { id: string; memberId: string }) => r.memberId === myId && data.newIds.includes(r.id);
 
@@ -38,7 +43,9 @@ export default async function OverviewPage() {
         penalties={myId ? await loadPenaltyReminders(myId) : []}
         newViolations={data.violations.filter(isMyNew).length}
         newPenalties={data.penalties.filter(isMyNew).length}
+        tasks={tasks}
         admin={admin}
+        officer={officer}
       />
       <SummaryPanel rows={data.summary} settings={data.settings}
         schedule={viewer.canEdit ? { members: data.members, tasks: data.tasks, timeZone: data.timeZone, owed: data.owed } : undefined} />

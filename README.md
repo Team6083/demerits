@@ -59,6 +59,10 @@ Members clear general points by doing tasks:
    to publish the task again opens, for as many people as did not finish. With a good reason the officer cancels that
    person's part instead, which does not count.
 
+General points that have had no penalty for more than four weeks are for an officer to assign a task for directly:
+those members are listed on the overview and come first when picking people. Penalties cover the oldest violations
+first. The overview also shows officers what waits for them, and members their task and the ones they can claim.
+
 With Slack set up, the app posts about new reports, tasks, who does them and how it went; see
 [docs/configuration.md](docs/configuration.md#slack-messages).
 

@@ -4,11 +4,13 @@
 import type { Prisma, Task, TaskAssignment } from "@/generated/prisma";
 import { type ActionResult, fail, ok } from "../action-result";
 import { diffChanges } from "../audit";
+import { toPointCategory } from "../categories";
+import { getTimeZone } from "../config";
 import prisma from "../prisma";
 import { currentSeason, dateFilter, seasonRanges } from "../seasons";
 import type { Person } from "../session";
 import { pointsOf } from "../summary";
-import { type ClaimBlock, claimBlock, claimsCloseAt, pointsForMissing, pointsToClear, rankClaims, type RankedClaim, reviewBy, taskPhase, type TaskStatus } from "../tasks";
+import { type ClaimBlock, claimBlock, claimsCloseAt, isLongUncleared, oldestUncovered, pointsForMissing, pointsToClear, rankClaims, type RankedClaim, reviewBy, taskPhase, type TaskStatus } from "../tasks";
 import type { AssignInput, ReportInput, ReturnInput, TaskInput, TaskTextInput } from "../validation";
 import { toLocalDate } from "../zoned-time";
 import { audit, getSettings, listSeasons, nextNumbers, NUMBERED, PENALTY_FIELDS, updateVersioned, VIOLATION_FIELDS } from "./records";
@@ -341,18 +343,24 @@ export function cancelAssignment(id: string, version: number, reason: string, of
 // ---- Claims ----
 
 type Db = Prisma.TransactionClient;
-export type OutstandingPoints = { general: number; safety: number };
+export type OutstandingPoints = {
+  general: number;
+  safety: number;
+  /** When the oldest violation was whose general points no penalty covers yet. */
+  oldest: Date | null;
+};
 
 /** Each member's outstanding points in the current season; pass `memberIds` to look at only some of them. */
 export async function outstandingPoints(db: Db, now: Date, memberIds?: string[]): Promise<(memberId: string) => OutstandingPoints> {
   const range = dateFilter(currentSeason(seasonRanges(await db.season.findMany()), now));
   const who = memberIds ? { memberId: { in: memberIds } } : {};
-  const violations = await db.violation.findMany({ where: { ...who, occurredAt: range }, select: { memberId: true, points: true, category: true } });
+  const violations = await db.violation.findMany({ where: { ...who, occurredAt: range }, select: { memberId: true, points: true, category: true, occurredAt: true } });
   const penalties = await db.penalty.findMany({ where: { ...who, scheduledOn: range }, select: { memberId: true, points: true, category: true, completed: true } });
   return (memberId) => {
     const mine = (r: { memberId: string }) => r.memberId === memberId;
     const { general, safety } = pointsOf(violations.filter(mine), penalties.filter(mine));
-    return { general: general.outstandingPoints, safety: safety.outstandingPoints };
+    const oldest = oldestUncovered(violations.filter((v) => mine(v) && toPointCategory(v.category) === "general"), general.scheduledPoints + general.completedPoints);
+    return { general: general.outstandingPoints, safety: safety.outstandingPoints, oldest };
   };
 }
 
@@ -430,15 +438,20 @@ export async function rankedClaims(db: Db, task: Task, now: Date): Promise<Ranke
   return rankClaims(claims.map((c) => ({ memberId: c.memberId, claimedAt: c.claimedAt, points: points(c.memberId).general, active: active.has(c.memberId) })), task.slots);
 }
 
-/** Members an officer can assign directly: active, with general points outstanding and no task on hand, most points first. */
-export async function assignableMembers(db: Db, now: Date): Promise<{ memberId: string; name: string; points: number }[]> {
+/** Active members with general points outstanding: those left for too long first, then the most points. */
+export async function membersOwing(db: Db, now: Date): Promise<{ memberId: string; name: string; points: number; longUncleared: boolean }[]> {
   const members = await db.member.findMany({ where: { active: true }, select: { id: true, name: true } });
-  const holding = new Set((await db.taskHold.findMany({ select: { id: true } })).map((h) => h.id));
-  const points = await outstandingPoints(db, now);
+  const [points, rules] = [await outstandingPoints(db, now), await getSettings()];
   return members
-    .map((m) => ({ memberId: m.id, name: m.name, points: points(m.id).general }))
-    .filter((m) => m.points > 0 && !holding.has(m.memberId))
-    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+    .map((m) => ({ memberId: m.id, name: m.name, points: points(m.id).general, longUncleared: isLongUncleared(points(m.id).oldest, now, getTimeZone(), rules) }))
+    .filter((m) => m.points > 0)
+    .sort((a, b) => Number(b.longUncleared) - Number(a.longUncleared) || b.points - a.points || a.name.localeCompare(b.name));
+}
+
+/** The members of membersOwing an officer can assign directly: those with no task on hand. */
+export async function assignableMembers(db: Db, now: Date) {
+  const holding = new Set((await db.taskHold.findMany({ select: { id: true } })).map((h) => h.id));
+  return (await membersOwing(db, now)).filter((m) => !holding.has(m.memberId));
 }
 
 /**

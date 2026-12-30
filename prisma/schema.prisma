@@ -145,6 +145,7 @@ model Settings {
   sameDayReviewDays Int @default(2)
   missedFrom        Int @default(2)
   missedPoints      Int @default(1)
+  unclearedDays     Int @default(28)
 }
 
 // Work someone noticed and thinks a task should be made of. Anyone who can use the app can report.

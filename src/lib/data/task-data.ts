@@ -25,7 +25,7 @@ export type AssignmentRow = {
   missed: { nth: number; points: number } | null;
 };
 export type LinkedTask = { id: string; number: number };
-export type Candidate = { memberId: string; name: string; points: number };
+export type Candidate = { memberId: string; name: string; points: number; longUncleared: boolean };
 
 export type TaskPeople = {
   /** Claims waiting for a decision, in the order people are chosen. Empty once people are assigned. */
