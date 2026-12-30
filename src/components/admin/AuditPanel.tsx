@@ -11,10 +11,10 @@ import { LuHistory } from "react-icons/lu";
 import { useDates } from "@/components/common/format";
 import type { AuditChange, AuditDTO } from "@/lib/data/dto";
 
-const OBJECT_TYPES = ["violation", "penalty", "member", "choice", "season", "link", "settings"] as const;
-const DATE_TIME_FIELDS = new Set(["occurredAt"]);
-const DATE_FIELDS = new Set(["scheduledOn", "startsOn"]);
-const MEMBER_FIELDS = new Set(["memberId", "supervisorId"]);
+const OBJECT_TYPES = ["violation", "penalty", "member", "choice", "season", "link", "settings", "report", "task"] as const;
+const DATE_TIME_FIELDS = new Set(["occurredAt", "reviewBy", "claimsCloseAt", "dueAt"]);
+const DATE_FIELDS = new Set(["scheduledOn", "startsOn", "desiredBy"]);
+const MEMBER_FIELDS = new Set(["memberId", "supervisorId", "reporterMemberId"]);
 const BOOLEAN_FIELDS = new Set(["completed", "active", "approved", "synced"]);
 const ACTION_COLORS: Record<string, string> = { create: "green", update: "blue", delete: "red" };
 
@@ -51,6 +51,7 @@ export default function AuditPanel(props: {
     if (DATE_FIELDS.has(field)) return dates.date(String(raw));
     if (Array.isArray(raw)) return raw.length > 0 ? raw.join(tc("listJoin")) : t("empty");
     if (field === "kind" && t.has(`kinds.${String(raw)}`)) return t(`kinds.${String(raw)}`);
+    if (field === "status" && t.has(`statuses.${String(raw)}`)) return t(`statuses.${String(raw)}`);
     if (field === "category" && tcat.has(String(raw))) return tcat(String(raw));
     return String(raw);
   };

@@ -17,11 +17,18 @@ function Wrap({ label, error, required, helper, children }: Omit<Base, "name"> &
   );
 }
 
-export function TextField(props: Base & { defaultValue?: string | null; type?: string; maxLength?: number; inputMode?: "numeric" }) {
-  const { name, defaultValue, type = "text", maxLength, inputMode, ...rest } = props;
+export function TextField(props: Base & {
+  defaultValue?: string | null;
+  type?: string;
+  maxLength?: number;
+  inputMode?: "numeric" | "url";
+  onChange?: (value: string) => void;
+}) {
+  const { name, defaultValue, type = "text", maxLength, inputMode, onChange, ...rest } = props;
   return (
     <Wrap {...rest}>
-      <Input name={name} type={type} defaultValue={defaultValue ?? ""} maxLength={maxLength} inputMode={inputMode} />
+      <Input name={name} type={type} defaultValue={defaultValue ?? ""} maxLength={maxLength} inputMode={inputMode}
+        onChange={(e) => onChange?.(e.target.value)} />
     </Wrap>
   );
 }

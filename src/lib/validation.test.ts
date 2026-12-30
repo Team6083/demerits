@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { DEFAULT_TASK_RULES } from "./tasks";
 import {
-  MEMBERS_PER_BATCH, parseChoiceInput, parseMemberInput, parseNewViolationsInput, parsePenaltyInput, parseSeasonInput, parseSettingsInput,
-  parseViolationInput,
+  MEMBERS_PER_BATCH, parseChoiceInput, parseMemberInput, parseNewViolationsInput, parsePenaltyInput,
+  parseReasonInput, parseReportInput, parseSeasonInput, parseSettingsInput, parseTaskInput, parseTaskTextInput, parseViolationInput,
 } from "./validation";
 
 const ID = "64b7f0c2a1b2c3d4e5f60718";
@@ -160,21 +161,70 @@ describe("parseSeasonInput", () => {
 
 describe("parseSettingsInput", () => {
   it("accepts thresholds with the alert above the warning", () => {
-    expect(parseSettingsInput({ warnPoints: "3", alertPoints: "5", dueSoonDays: "0" }))
-      .toEqual({ ok: true, value: { warnPoints: 3, alertPoints: 5, dueSoonDays: 0 } });
+    expect(parseSettingsInput({ ...DEFAULT_TASK_RULES, warnPoints: "3", alertPoints: "5", dueSoonDays: "0" }))
+      .toEqual({ ok: true, value: { ...DEFAULT_TASK_RULES, warnPoints: 3, alertPoints: 5, dueSoonDays: 0 } });
   });
 
   it("refuses an alert threshold at or below the warning one", () => {
-    expect(parseSettingsInput({ warnPoints: 5, alertPoints: 5, dueSoonDays: 3 }))
+    expect(parseSettingsInput({ ...DEFAULT_TASK_RULES, warnPoints: 5, alertPoints: 5, dueSoonDays: 3 }))
       .toEqual({ ok: false, fields: [{ field: "alertPoints", code: "out_of_range" }] });
   });
 
   it("checks each number's range", () => {
-    const result = parseSettingsInput({ warnPoints: 0, alertPoints: 5, dueSoonDays: 31 });
+    const result = parseSettingsInput({ ...DEFAULT_TASK_RULES, warnPoints: 0, alertPoints: 5, dueSoonDays: 31, claimHours: 0 });
     expect(result.ok).toBe(false);
     expect(!result.ok && result.fields).toEqual([
       { field: "warnPoints", code: "out_of_range" },
       { field: "dueSoonDays", code: "out_of_range" },
+      { field: "claimHours", code: "out_of_range" },
     ]);
+  });
+});
+
+describe("parseReportInput", () => {
+  const base = { title: "Sort the screws", desiredBy: "2027-01-06" };
+
+  it("reads the day in the team's time zone", () => {
+    expect(parseReportInput(base, TZ)).toEqual({
+      ok: true,
+      value: { title: "Sort the screws", description: null, photoUrl: null, desiredBy: new Date("2027-01-05T16:00:00Z") },
+    });
+  });
+
+  it.each(["http://example.test/a", "javascript:alert(1)", "example.test/a", "https://user:secret@example.test/a"])("refuses %s as a photo link", (photoUrl) => {
+    const result = parseReportInput({ ...base, photoUrl }, TZ);
+    expect(!result.ok && result.fields).toEqual([{ field: "photoUrl", code: "invalid_link" }]);
+  });
+
+  it("does not accept who reported it from the form", () => {
+    const result = parseReportInput({ ...base, reporterMemberId: ID }, TZ);
+    expect(!result.ok && result.fields).toEqual([{ field: "reporterMemberId", code: "unknown_field" }]);
+  });
+});
+
+describe("parseTaskInput", () => {
+  const base = { title: "Sweep", standard: "No dust left", points: "2", slots: "3", dueAt: "2027-01-07T10:00" };
+
+  it("accepts a task", () => {
+    expect(parseTaskInput(base, TZ)).toEqual({
+      ok: true,
+      value: { title: "Sweep", description: null, standard: "No dust left", points: 2, slots: 3, dueAt: new Date("2027-01-07T02:00:00Z") },
+    });
+  });
+
+  it("needs a standard, and takes 1 to 20 people", () => {
+    const result = parseTaskInput({ ...base, standard: "", slots: 21 }, TZ);
+    expect(!result.ok && result.fields).toEqual([{ field: "standard", code: "required" }, { field: "slots", code: "out_of_range" }]);
+  });
+
+  it("only takes the wording once published", () => {
+    expect(parseTaskTextInput({ standard: "Tidy" })).toEqual({ ok: true, value: { description: null, standard: "Tidy" } });
+    expect(parseTaskTextInput({ standard: "Tidy", points: 3 }).ok).toBe(false);
+  });
+});
+
+describe("parseReasonInput", () => {
+  it("needs a reason", () => {
+    expect(parseReasonInput({ reason: "" })).toEqual({ ok: false, fields: [{ field: "reason", code: "required" }] });
   });
 });

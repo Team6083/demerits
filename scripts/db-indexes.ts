@@ -26,6 +26,13 @@ export const INDEXES: IndexSpec[] = [
   spec("Season", ["startsOn"], true),
   spec("AccountLink", ["accountId"], true),
   spec("AccountLink", ["memberId"], false),
+  spec("TaskReport", ["number"], true),
+  spec("TaskReport", ["status"], false),
+  spec("TaskReport", ["reporterAccountId"], false),
+  spec("TaskReport", ["reporterMemberId"], false),
+  spec("Task", ["number"], true),
+  spec("Task", ["status"], false),
+  spec("Task", ["reportId"], false),
   spec("AuditEntry", ["at"], false),
   spec("AuditEntry", ["objectType", "objectId"], false),
 ];

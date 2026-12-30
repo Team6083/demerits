@@ -4,10 +4,10 @@ Demerits keeps a club's violation and penalty records, one system for all its te
 such as cleaning the workshop) clears points once it is completed. The overview shows, for every member, the points
 received, the points already scheduled or completed as penalties, and the points still outstanding.
 
-- Everyone with a role in `ALLOWED_ROLES` can read every record.
+- Everyone with a role in `ALLOWED_ROLES` can read every record, and report work that needs doing.
 - People with a role in `OFFICER_ROLES` (captains, leads) and `ADMIN_ROLES` (mentors) add, change and delete
-  records and members. Only admins change the rules: the lists of reasons and penalty tasks, seasons and reminder
-  thresholds, and only they unlink sign-in accounts.
+  records and members, review reports and publish tasks. Only admins change the rules: the lists of reasons and
+  penalty tasks, seasons, reminder thresholds and the rules of tasks, and only they unlink sign-in accounts.
 - Records belong to people, not teams: everyone follows the same rules, thresholds and seasons, and one numbering.
   Members carry the teams they are on (FRC 6083, FTC…) as labels for finding them; with `TEAM_SYNC_RULES` the labels
   and who is still on a team follow their Keycloak groups (see [docs/keycloak.md](docs/keycloak.md#6-teams-from-groups-optional)).
@@ -27,14 +27,29 @@ received, the points already scheduled or completed as penalties, and the points
   thresholds, penalties that are overdue or coming up, and records added in the last 7 days.
 - Uncleared points are what a member still owes: a penalty only clears points once it is done.
 - Outstanding points (violation points not yet covered by a scheduled or completed penalty) are colored by two
-  thresholds an admin sets under Reminders (by default yellow from 3 points, red from 5), and penalties show whether
+  thresholds an admin sets under Rules and reminders (by default yellow from 3 points, red from 5), and penalties show whether
   they are overdue or coming up. Admins see how many active members have no email yet and how many penalties are
   overdue or coming up.
 - The overview lists members who owe points first and folds away the rest until asked for; admins schedule a penalty
   from a member's row, filled in with what they owe. Penalty lists put what needs doing first: overdue, then coming
   up, then completed.
 
-It replaces a shared spreadsheet; `scripts/import-xlsx.ts` imports that spreadsheet once.
+### Tasks
+
+Members clear general points by doing tasks:
+
+1. Anyone reports work that needs doing, with a photo link and the day it is wanted by. Officers review it within 24
+   hours, or the same day when it is wanted within two days; they see which reports are late.
+2. An officer publishes it as one or more tasks (or publishes one without a report): what to do, when it counts as
+   done, points per person, how many people, and when it is due. One point stands for 20 minutes of work, and one
+   person clears at most 3 points per task.
+3. The system works out how long the task can be claimed from when it is due: one hour when that is within 72 hours,
+   otherwise 24 hours. Once published only the wording can change; anything else means cancelling and publishing again.
+
+The numbers above are the defaults; admins change them under Rules and reminders. A task keeps the numbers it was
+published with.
+
+The app replaces a shared spreadsheet; `scripts/import-xlsx.ts` imports that spreadsheet once.
 
 ## Tech stack
 

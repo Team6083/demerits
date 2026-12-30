@@ -13,6 +13,8 @@ export type ActionErrorCode =
   | "blocked_by_dependency"
   /** Kept by the Keycloak team sync (TEAM_SYNC_RULES): change it in Keycloak. */
   | "managed_by_sync"
+  /** Someone has as many reports waiting for review as they may (REPORTS_WAITING_MAX). */
+  | "too_many_reports"
   | "internal_error";
 
 export type Blocker = { objectType: string; count: number };

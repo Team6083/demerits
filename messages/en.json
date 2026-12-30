@@ -13,7 +13,10 @@
       "seasons": "Seasons",
       "audit": "Change log",
       "me": "My points",
-      "settings": "Reminders"
+      "settings": "Rules and reminders",
+      "tasks": "Tasks",
+      "reports": "Reports",
+      "records": "Records"
     }
   },
   "AuthError": {
@@ -70,18 +73,20 @@
   "Errors": {
     "codes": {
       "unauthenticated": "Your session has ended. Reload the page and sign in again.",
-      "forbidden": "You may not do this. Admins and officers manage records and members; only admins change choices, seasons, reminder settings and account links.",
+      "forbidden": "You may not do this. Admins and officers manage records, tasks and members; only admins change choices, seasons, rules and reminders, and account links.",
       "missing_role": "You no longer have access to this app.",
       "invalid_request": "Some of the values are not valid.",
       "not_found": "This record no longer exists. Reload the page.",
       "version_conflict": "Someone else changed this record in the meantime. Reload the page and try again.",
       "internal_error": "Something went wrong. Try again in a moment.",
-      "managed_by_sync": "This member was added from their Keycloak groups and would come back at their next sign-in. Take them out of the team groups in Keycloak and they are marked as left."
+      "managed_by_sync": "This member was added from their Keycloak groups and would come back at their next sign-in. Take them out of the team groups in Keycloak and they are marked as left.",
+      "too_many_reports": "You already have 10 reports waiting for review. Wait for an officer to handle them, or withdraw one."
     },
     "blocked_by_dependency": "This member cannot be deleted while {list} still name them. Mark them inactive instead.",
     "blockers": {
       "violation": "{count, plural, one {# violation} other {# violations}}",
-      "penalty": "{count, plural, one {# penalty} other {# penalties}}"
+      "penalty": "{count, plural, one {# penalty} other {# penalties}}",
+      "report": "{count, plural, one {# report} other {# reports}}"
     },
     "listSeparator": " and ",
     "fields": {
@@ -95,7 +100,11 @@
       "unknown_field": "Not accepted",
       "inactive": "This member is inactive; pick another",
       "too_many": "Pick at most 100 at a time",
-      "exceeds_outstanding": "More than this member's outstanding points of this kind; points never go below 0"
+      "exceeds_outstanding": "More than this member's outstanding points of this kind; points never go below 0",
+      "invalid_link": "Paste a full address starting with https://",
+      "in_the_past": "Cannot be before today",
+      "before_claims_close": "Too early: must be after claims close",
+      "outside_season": "Must be within the current season"
     }
   },
   "Overview": {
@@ -326,7 +335,9 @@
       "choice": "Choices",
       "season": "Seasons",
       "link": "Account links",
-      "settings": "Reminder settings"
+      "settings": "Rules and reminders",
+      "report": "Reports",
+      "task": "Tasks"
     },
     "subjects": {
       "violation": "{hasNumber, select, yes {Violation #{number}} other {A violation}}",
@@ -336,7 +347,9 @@
       "season": "{hasName, select, yes {Season {name}} other {A season}}",
       "other": "Other record",
       "link": "{hasName, select, yes {link for account \"{name}\"} other {an account link}}",
-      "settings": "Reminder settings"
+      "settings": "Rules and reminders",
+      "report": "{hasNumber, select, yes {Report #{number}} other {A report}}",
+      "task": "{hasNumber, select, yes {Task #{number}} other {A task}}"
     },
     "kinds": {
       "violation_reason": "Violation reason",
@@ -368,9 +381,34 @@
       "email": "Email",
       "teams": "Teams",
       "synced": "In a team through Keycloak",
-      "category": "Category"
+      "category": "Category",
+      "title": "Title",
+      "description": "Description",
+      "photoUrl": "Photo link",
+      "desiredBy": "Wanted by",
+      "reviewBy": "Review by",
+      "reporterName": "Reported by",
+      "reporterMemberId": "Reporting member",
+      "status": "Status",
+      "declineReason": "Reason for declining",
+      "standard": "Done when",
+      "slots": "People",
+      "claimsCloseAt": "Claims close",
+      "dueAt": "Due",
+      "cancelReason": "Reason for cancelling",
+      "reportNumber": "From report number"
     },
-    "syncActor": "Keycloak group sync"
+    "syncActor": "Keycloak group sync",
+    "statuses": {
+      "pending": "Waiting for review",
+      "accepted": "Published",
+      "declined": "Declined",
+      "withdrawn": "Withdrawn",
+      "open": "Open for claims",
+      "assigned": "In progress",
+      "closed": "Finished",
+      "cancelled": "Cancelled"
+    }
   },
   "Reminders": {
     "alertTitle": "{points} outstanding points",
@@ -402,24 +440,152 @@
     "safety": "{points, plural, one {# outstanding safety point} other {# outstanding safety points}}: only retaking the safety course clears them. Ask an officer to schedule it."
   },
   "Settings": {
-    "title": "Reminders",
-    "description": "When outstanding points count as a warning or an alert, and how early penalties are flagged. Outstanding points are this season's violation points not yet covered by a scheduled or completed penalty.",
+    "title": "Rules and reminders",
+    "description": "Thresholds for point reminders, and the rules of tasks. Outstanding points are this season's violation points not yet covered by a scheduled or completed penalty.",
     "fields": {
       "warnPoints": "Warning threshold (yellow)",
       "alertPoints": "Alert threshold (red)",
-      "dueSoonDays": "Days of notice before a penalty"
+      "dueSoonDays": "Days of notice before a penalty",
+      "minutesPerPoint": "Work per point (minutes)",
+      "maxTaskPoints": "Most points per person per task",
+      "shortTaskDays": "Short task: due within (days)",
+      "shortClaimHours": "Short tasks can be claimed for (hours)",
+      "claimHours": "Other tasks can be claimed for (hours)",
+      "reviewHours": "Review reports within (hours)",
+      "sameDayReviewDays": "Review the same day when wanted within (days)"
     },
     "pointsValue": "{points} points",
     "daysValue": "{days, plural, =0 {On the day only} one {# day} other {# days}}",
-    "editTitle": "Edit reminders",
+    "editTitle": "Edit rules and reminders",
     "warnHelp": "Outstanding points from which members are warned in yellow",
     "alertHelp": "Above the warning threshold; from here members are alerted in red",
     "alertError": "Must be 1 to 100 and above the warning threshold",
     "dueSoonHelp": "0 flags penalties on the day only",
-    "dueSoonError": "Must be 0 to 30"
+    "dueSoonError": "Must be 0 to 30",
+    "reminders": "Reminders",
+    "tasks": "Tasks",
+    "tasksDescription": "Changes apply to later reports and tasks; tasks already published stay as they are.",
+    "rangeError": "Must be {min} to {max}",
+    "values": {
+      "minutesPerPoint": "{value, plural, one {# minute} other {# minutes}}",
+      "maxTaskPoints": "{value, plural, one {# point} other {# points}}",
+      "shortTaskDays": "{value, plural, one {# day} other {# days}}",
+      "shortClaimHours": "{value, plural, one {# hour} other {# hours}}",
+      "claimHours": "{value, plural, one {# hour} other {# hours}}",
+      "reviewHours": "{value, plural, one {# hour} other {# hours}}",
+      "sameDayReviewDays": "{value, plural, one {# day} other {# days}}"
+    }
   },
   "Categories": {
     "general": "General",
     "safety": "Safety"
+  },
+  "Reports": {
+    "title": "Reports",
+    "description": "Report anything that needs tidying up. Officers review it and publish it as a task.",
+    "add": "New report",
+    "addTitle": "Report work to do",
+    "submit": "Send report",
+    "added": "Sent; an officer will review it",
+    "fields": {
+      "title": "What needs doing",
+      "description": "Description",
+      "photoUrl": "Photo link",
+      "desiredBy": "Wanted by"
+    },
+    "titleHelp": "For example: tidy the second shelf of the parts cabinet",
+    "photoHelp": "Post the photo in Slack first, then paste the link to that message",
+    "mine": "My reports",
+    "mineEmpty": "You have not reported anything yet",
+    "review": "Waiting for review",
+    "reviewEmpty": "No reports to review",
+    "handled": "Handled",
+    "handledDescription": "The latest {count}. A published report can still be split into another task.",
+    "status": {
+      "pending": "Waiting for review",
+      "accepted": "Published",
+      "declined": "Declined",
+      "withdrawn": "Withdrawn"
+    },
+    "meta": "#{number} · wanted by {date}",
+    "metaWithName": "#{number} · {name} · wanted by {date}",
+    "photo": "See photo",
+    "declineReason": "Declined: {reason}",
+    "publishedAs": "Published as:",
+    "reviewBy": "Review by {time} ({left} left)",
+    "reviewLate": "Review overdue ({time})",
+    "withdraw": "Withdraw",
+    "withdrawTitle": "Withdraw report",
+    "withdrawMessage": "Withdraw “{title}”?",
+    "decline": "Decline",
+    "declineTitle": "Decline “{title}”",
+    "reason": "Reason",
+    "reasonHelp": "Shown to the person who reported it",
+    "publish": "Publish task",
+    "publishAnother": "Publish another"
+  },
+  "Tasks": {
+    "title": "Tasks",
+    "description": "Doing tasks clears general points.",
+    "publish": "Publish task",
+    "publishTitle": "Publish a task",
+    "published": "Task published",
+    "fields": {
+      "title": "Task",
+      "description": "Description",
+      "standard": "Done when",
+      "points": "Points each",
+      "slots": "People",
+      "dueAt": "Due",
+      "claimsCloseAt": "Claims close",
+      "status": "Status",
+      "publishedAt": "Published"
+    },
+    "standardHelp": "What it takes to count as done; officers check against this",
+    "pointsValue": "{points, plural, one {# point} other {# points}} (about {minutes} minutes)",
+    "slotsValue": "{slots, plural, one {# person} other {# people}}",
+    "slotsError": "Must be 1 to 20",
+    "pointsError": "At most {max}; for more work, add people or split it into several tasks",
+    "claimWindow": "Published now, it can be claimed until {time}",
+    "claimWindowHelp": "The system works out when claims close from the due time",
+    "fixedHelp": "Once published, only the description and standard can change. To change points, people or the due time, cancel it and publish again.",
+    "phase": {
+      "claimable": "Open for claims",
+      "waiting": "Waiting for assignment",
+      "assigned": "In progress",
+      "closed": "Finished",
+      "cancelled": "Cancelled"
+    },
+    "sections": {
+      "claimable": "Open for claims",
+      "waiting": "Waiting for assignment",
+      "assigned": "In progress",
+      "finished": "Finished"
+    },
+    "empty": "No tasks right now",
+    "emptyDescription": "Seen something that needs tidying up? Tell the officers on the Reports page.",
+    "finishedNote": "The latest {count}",
+    "line": "{points, plural, one {# point} other {# points}} · {slots, plural, one {# person} other {# people}} · due {due}",
+    "left": {
+      "days": "{days} d {hours} h",
+      "hours": "{hours} h {minutes} min",
+      "minutes": "{minutes} min"
+    },
+    "leftLine": "{left} left",
+    "passed": "Closed",
+    "claimsLeft": "{left} left to claim",
+    "number": "Task #{number}",
+    "back": "All tasks",
+    "cancelReason": "Cancelled: {reason}",
+    "edit": "Edit wording",
+    "editTitle": "Edit description and standard",
+    "edited": "Saved",
+    "cancel": "Cancel task",
+    "cancelTitle": "Cancel “{title}”",
+    "cancelled": "Task cancelled",
+    "reason": "Reason",
+    "cancelReasonHelp": "Every member can see it",
+    "copy": "Copy as new task",
+    "keep": "Keep it"
   }
 }

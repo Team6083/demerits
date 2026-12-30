@@ -5,7 +5,8 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import type { NavItem } from "@team6083/ui";
 import {
-  LuBellRing, LuCalendarRange, LuClipboardList, LuGavel, LuHistory, LuListChecks, LuSettings2, LuShieldCheck, LuUserRound, LuUsers,
+  LuBellRing, LuBrush, LuCalendarRange, LuClipboardList, LuFolderClock, LuGavel, LuHistory, LuListChecks, LuMegaphone, LuSettings2, LuShieldCheck,
+  LuUserRound, LuUsers,
 } from "react-icons/lu";
 
 import { auth, signIn, signOutAndEndKeycloakSession } from "@/auth";
@@ -45,8 +46,16 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const nav: NavItem[] = !user?.allowed ? [] : [
     { href: "/", label: t("nav.overview"), icon: <LuClipboardList /> },
     { href: "/me", label: t("nav.me"), icon: <LuUserRound /> },
-    { href: "/violations", label: t("nav.violations"), icon: <LuGavel /> },
-    { href: "/penalties", label: t("nav.penalties"), icon: <LuListChecks /> },
+    { href: "/tasks", label: t("nav.tasks"), icon: <LuBrush /> },
+    { href: "/reports", label: t("nav.reports"), icon: <LuMegaphone /> },
+    {
+      label: t("nav.records"),
+      icon: <LuFolderClock />,
+      items: [
+        { href: "/violations", label: t("nav.violations"), icon: <LuGavel /> },
+        { href: "/penalties", label: t("nav.penalties"), icon: <LuListChecks /> },
+      ],
+    },
     ...(user.canEdit ? [{
       label: t("nav.admin"),
       icon: <LuShieldCheck />,

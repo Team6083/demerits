@@ -1,52 +1,16 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { unstable_rethrow } from "next/navigation";
-
-import { type ActionResult, fail } from "@/lib/action-result";
+import { fail } from "@/lib/action-result";
 import { isPointCategory } from "@/lib/categories";
 import { getTimeZone } from "@/lib/config";
 import * as records from "@/lib/data/records";
-import { logger } from "@/lib/logger";
-import { requireEditor } from "@/lib/session";
+import { adminAction, badVersion, isId, isVersion } from "@/lib/server-action";
 import {
   parseChoiceInput, parseMemberInput, parseNewViolationsInput, parsePenaltyInput, parseSeasonInput, parseSettingsInput,
   parseViolationInput,
 } from "@/lib/validation";
 
 type Input = Record<string, unknown>;
-
-/**
- * Checks the caller may make the change (admins and officers; with `adminOnly`, admins only), runs it, refreshes
- * every page, and never leaks internal errors.
- */
-async function adminAction<T>(name: string, run: (actor: string) => Promise<ActionResult<T>>, { adminOnly = false } = {}): Promise<ActionResult<T>> {
-  try {
-    const actor = await requireEditor(adminOnly);
-    if ("ok" in actor) return actor;
-    const result = await run(actor.actor);
-    if (result.ok) revalidatePath("/", "layout");
-    else logger.info({ action: name, code: result.code }, "action refused");
-    return result;
-  } catch (error) {
-    unstable_rethrow(error);
-    const code = (error as { code?: unknown })?.code;
-    logger.error({ action: name, err: error instanceof Error ? error.name : "unknown", code: typeof code === "string" ? code : undefined }, "action failed");
-    return fail("internal_error");
-  }
-}
-
-function isVersion(value: unknown): value is number {
-  return Number.isInteger(value) && (value as number) > 0;
-}
-
-function isId(value: unknown): value is string {
-  return typeof value === "string" && /^[0-9a-f]{24}$/.test(value);
-}
-
-function badVersion() {
-  return fail("invalid_request", { fields: [{ field: "version", code: "invalid" }] });
-}
 
 // ---- Members ----
 
