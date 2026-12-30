@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 
 import { Badge, Card, HStack, Link, Separator, Stack, Text } from "@chakra-ui/react";
 import { TitleBar } from "@team6083/ui";
+import { LuExternalLink } from "react-icons/lu";
 
 import { useDates } from "@/components/common/format";
 import type { AssignmentRow, TaskPeople } from "@/lib/data/task-data";
@@ -14,9 +15,11 @@ import type { AssignmentStatus } from "@/lib/tasks";
 const COLORS: Record<AssignmentStatus, string> = { active: "blue", submitted: "orange", done: "green", missed: "red", cancelled: "gray" };
 
 /** Who claimed a task, and in which order they are chosen once claims close; or who is doing it. Everyone sees this. */
-export default function PeopleSection({ people, myId, actions }: {
+export default function PeopleSection({ people, myId, taskDueAt, now, actions }: {
   people: TaskPeople;
   myId: string | null;
+  taskDueAt: string;
+  now: Date;
   /** What the viewer can do about one person's part. */
   actions?: (assignment: AssignmentRow) => ReactNode;
 }) {
@@ -43,10 +46,16 @@ export default function PeopleSection({ people, myId, actions }: {
                 <HStack justify="space-between" align="flex-start" wrap="wrap" gap={2}>
                   <Stack gap={0}>
                     {person(a.memberId, a.name)}
-                    <Text textStyle="sm" color="fg.muted">{t("personLine", { points: a.points, source: a.source })}</Text>
+                    <Text textStyle="sm" color="fg.muted">{t("personLine", { points: a.points, source: a.source, status: a.status })}</Text>
+                    {a.dueAt !== taskDueAt && <Text textStyle="sm" color="fg.muted">{t("redoBy", { due: dates.dateTime(a.dueAt) })}</Text>}
+                    {a.evidenceUrl && <Link href={a.evidenceUrl} target="_blank" rel="noopener noreferrer" textStyle="sm">{t("evidence")}<LuExternalLink /></Link>}
                   </Stack>
-                  <Badge colorPalette={COLORS[a.status]}>{t(`assignment.${a.status}`)}</Badge>
+                  <HStack gap={2}>
+                    {(a.late || (a.status === "active" && now > new Date(a.dueAt))) && <Badge colorPalette="red">{t("late")}</Badge>}
+                    <Badge colorPalette={COLORS[a.status]}>{t(`assignment.${a.status}`)}</Badge>
+                  </HStack>
                 </HStack>
+                {a.note && a.memberId !== myId && <Text textStyle="sm" whiteSpace="pre-line" overflowWrap="anywhere">{t("noteLine", { status: a.status, note: a.note })}</Text>}
                 {actions?.(a)}
               </Stack>
             ))}

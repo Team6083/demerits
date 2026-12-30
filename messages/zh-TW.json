@@ -83,7 +83,8 @@
       "too_many_reports": "你已經有 10 筆回報在等審查，請等幹部處理完，或先撤回一筆。",
       "ranking_changed": "順位或點數剛剛變了，請看過新的結果再確認一次。",
       "task_overdue": "這項任務已經過了完成期限，不能再指派。請取消後重新公告。",
-      "managed_by_task": "這筆紀錄是任務產生的，請到任務頁操作。"
+      "managed_by_task": "這筆紀錄是任務產生的，請到任務頁操作。",
+      "own_task": "你不能處理自己的任務，請另一位幹部來做。"
     },
     "blocked_by_dependency": "還有{list}記著這位隊員，所以不能刪除，請改成「已離隊」。",
     "blockers": {
@@ -110,7 +111,8 @@
       "before_claims_close": "太早了，必須晚於認領截止時間",
       "outside_season": "必須在目前的賽季內",
       "too_many_people": "超過名額了",
-      "slots_left": "名額還沒滿，請再指派人，或勾選減少名額"
+      "slots_left": "名額還沒滿，請再指派人，或勾選減少名額",
+      "not_in_future": "必須晚於現在"
     },
     "claim": {
       "not_linked": "你的帳號還沒連結到隊員，請幹部在隊員資料填上你的 email。",
@@ -182,7 +184,8 @@
       "category": "分類"
     },
     "addMany": "新增 {count} 筆",
-    "categoryHelp": "選原因時會自動帶入。安全類點數只能用重上安全課消除。"
+    "categoryHelp": "選原因時會自動帶入。安全類點數只能用重上安全課消除。",
+    "missedTask": "任務沒做完：{title}"
   },
   "MemberPicker": {
     "search": "搜尋姓名",
@@ -352,7 +355,8 @@
       "link": "帳號連結",
       "settings": "規則與提醒",
       "report": "任務回報",
-      "task": "任務"
+      "task": "任務",
+      "assignment": "任務執行"
     },
     "subjects": {
       "violation": "{hasNumber, select, yes {第 {number} 號違規} other {一筆違規}}",
@@ -364,7 +368,8 @@
       "link": "{hasName, select, yes {帳號「{name}」的連結} other {一個帳號連結}}",
       "settings": "規則與提醒",
       "report": "{hasNumber, select, yes {第 {number} 號回報} other {一筆回報}}",
-      "task": "{hasNumber, select, yes {第 {number} 號任務} other {一項任務}}"
+      "task": "{hasNumber, select, yes {第 {number} 號任務} other {一項任務}}",
+      "assignment": "{hasName, select, yes {{name}在第 {number} 號任務的執行} other {一筆任務執行}}"
     },
     "kinds": {
       "violation_reason": "違規原因",
@@ -412,9 +417,14 @@
       "dueAt": "完成期限",
       "cancelReason": "取消原因",
       "reportNumber": "來自第幾號回報",
-      "taskId": "任務",
       "claimedBy": "認領",
-      "assignedTo": "人選"
+      "assignedTo": "人選",
+      "evidenceUrl": "照片連結",
+      "returnNote": "退回原因",
+      "resolveNote": "取消原因",
+      "taskNumber": "來自第幾號任務",
+      "missedTask": "第幾號任務沒做完",
+      "republishedFrom": "重新公告第幾號任務"
     },
     "syncActor": "Keycloak 群組同步",
     "statuses": {
@@ -425,7 +435,11 @@
       "open": "開放認領",
       "assigned": "執行中",
       "closed": "已結束",
-      "cancelled": "已取消"
+      "cancelled": "已取消",
+      "active": "執行中",
+      "submitted": "已交件",
+      "done": "完成",
+      "missed": "沒做完"
     }
   },
   "Reminders": {
@@ -470,7 +484,9 @@
       "shortClaimHours": "短期任務開放認領（小時）",
       "claimHours": "一般任務開放認領（小時）",
       "reviewHours": "回報幾小時內要審查",
-      "sameDayReviewDays": "希望幾天內完成的回報要當天審查"
+      "sameDayReviewDays": "希望幾天內完成的回報要當天審查",
+      "missedFrom": "本季第幾次沒做完起加點",
+      "missedPoints": "每次加幾點"
     },
     "pointsValue": "{points} 點",
     "daysValue": "{days, plural, =0 {只在當天提醒} other {# 天}}",
@@ -482,7 +498,7 @@
     "dueSoonError": "要介於 0 到 30",
     "reminders": "提醒",
     "tasks": "任務規則",
-    "tasksDescription": "改了之後只影響之後的回報和公告，已經公告的任務不變。",
+    "tasksDescription": "改了之後只影響之後的回報和公告，已經公告的任務不變。沒做完要加幾點，以幹部標記時的設定為準。",
     "rangeError": "要介於 {min} 到 {max}",
     "values": {
       "minutesPerPoint": "{value} 分鐘",
@@ -491,7 +507,9 @@
       "shortClaimHours": "{value} 小時",
       "claimHours": "{value} 小時",
       "reviewHours": "{value} 小時",
-      "sameDayReviewDays": "{value} 天"
+      "sameDayReviewDays": "{value} 天",
+      "missedFrom": "第 {value} 次",
+      "missedPoints": "{value} 點"
     }
   },
   "Categories": {
@@ -616,13 +634,24 @@
       "waiting": "認領已截止",
       "waitingHelp": "等幹部確認人選。",
       "selected": "你入選了，可以開始",
-      "selectedHelp": "開始前先拍照，完成後要附上前後對照的照片。",
+      "selectedHelp": "開始前先拍照。完成後把前後對照的照片貼到 Slack，再回到這裡交件。",
       "notSelected": "這次沒有入選",
-      "notSelectedHelp": "你可以馬上認領別的任務。"
+      "notSelectedHelp": "你可以馬上認領別的任務。",
+      "returned": "需要補做",
+      "late": "已經過了完成期限",
+      "lateHelp": "還是可以交件，會標示逾期，由幹部決定算不算完成。",
+      "submitted": "已交件",
+      "submittedHelp": "等幹部照完成標準確認。",
+      "done": "完成了",
+      "doneHelp": "已消掉 {points} 點。",
+      "missed": "這項任務沒有在期限內完成",
+      "missedHelp": "點數沒有消掉，回到未安排。你可以再認領別的任務。",
+      "cancelled": "你的部分已取消",
+      "cancelledHelp": "不算沒做完，點數回到未安排。原因：{note}"
     },
     "me": "你",
     "people": "執行的人",
-    "personLine": "{source, select, direct {幹部指派・} other {}}消 {points} 點",
+    "personLine": "{source, select, direct {幹部指派・} other {}}{status, select, missed {沒有消點} cancelled {沒有消點} other {消 {points} 點}}",
     "nameJoin": "、",
     "notSelected": "有認領但沒入選：{names}",
     "assignment": {
@@ -655,6 +684,43 @@
     "directEmpty": "目前沒有可以指派的人。可以減少名額，或取消任務。",
     "fewerSlots": "不再找人，名額減少為 {count} 人",
     "assignHelp": "確認後會替每個人安排一筆未完成的處罰，點數以現在為準，之後不會重算。",
-    "dueBeforeAssigned": "還沒確認人選就過了完成期限。請取消這項任務，再複製成新任務重新公告。"
+    "dueBeforeAssigned": "還沒確認人選就過了完成期限。請取消這項任務，再複製成新任務重新公告。",
+    "cancelAssignedHelp": "所有隊員都看得到。還沒有結果的人會一起取消，點數回到未安排，不算沒做完。",
+    "redoBy": "補做期限 {due}",
+    "evidence": "前後對照照片",
+    "late": "逾期",
+    "noteLine": "{status, select, cancelled {取消原因：{note}} other {退回原因：{note}}}",
+    "republish": "重新公告（{count} 人）",
+    "republishedFrom": "重新公告自第 {number} 號任務",
+    "republishedAs": "已重新公告為第 {number} 號任務",
+    "submitWork": {
+      "title": "交件",
+      "submit": "交件",
+      "done": "已交件，等幹部確認",
+      "evidenceUrl": "照片連結",
+      "help": "貼上 Slack 那則前後對照照片訊息的連結",
+      "late": "已經過了期限，這次交件會標示逾期。"
+    },
+    "result": {
+      "own": "自己的任務要由另一位幹部處理。",
+      "confirm": "確認完成",
+      "confirmTitle": "確認{name}完成了嗎？",
+      "confirmMessage": "請先對照完成標準和照片。確認後會消掉 {points} 點，不能再改。",
+      "confirmed": "已確認完成",
+      "return": "退回",
+      "returnTitle": "退回{name}的交件",
+      "returnHelp": "寫清楚還差什麼，只有本人和幹部看得到",
+      "newDueAt": "新的補做期限",
+      "newDueAtHelp": "留空就維持原本的期限",
+      "newDueAtNeeded": "原本的期限已經過了，要給新的期限",
+      "returned": "已退回",
+      "missed": "沒做完",
+      "missedTitle": "{name}沒做完嗎？",
+      "missedMessage": "安排的 {points} 點會回到未安排。這是本季第 {nth} 次，{added, plural, =0 {不會加點} other {會加 # 點}}。接著會開啟重新公告的表單。",
+      "cancel": "取消這個人",
+      "cancelTitle": "取消{name}的部分",
+      "cancelHelp": "用在有正當理由時。點數回到未安排，不算沒做完。只有本人和幹部看得到原因。",
+      "cancelled": "已取消"
+    }
   }
 }

@@ -19,6 +19,10 @@ export type TaskRules = {
   reviewHours: number;
   /** Reports wanted within this many calendar days are reviewed the same day. */
   sameDayReviewDays: number;
+  /** From which missed task in a season on points are added. */
+  missedFrom: number;
+  /** Points added for each of those. */
+  missedPoints: number;
 };
 
 export const DEFAULT_TASK_RULES: TaskRules = {
@@ -29,6 +33,8 @@ export const DEFAULT_TASK_RULES: TaskRules = {
   claimHours: 24,
   reviewHours: 24,
   sameDayReviewDays: 2,
+  missedFrom: 2,
+  missedPoints: 1,
 };
 
 const HOUR = 3_600_000;
@@ -130,4 +136,9 @@ export function rankClaims(claims: Claimant[], slots: number): RankedClaim[] {
 /** Points a task clears for someone: never more than they have outstanding. */
 export function pointsToClear(taskPoints: number, outstanding: number): number {
   return Math.min(taskPoints, outstanding);
+}
+
+/** Points added for missing a task, when it is the member's `nth` this season. */
+export function pointsForMissing(nth: number, rules: Pick<TaskRules, "missedFrom" | "missedPoints">): number {
+  return nth >= rules.missedFrom ? rules.missedPoints : 0;
 }

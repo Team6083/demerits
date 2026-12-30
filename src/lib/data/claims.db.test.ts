@@ -82,7 +82,7 @@ describe.skipIf(!hasTestDatabase)("claiming and assigning", () => {
 
   it("leaves nobody holding a task that is cancelled while they claim it", async () => {
     const [alex, id] = [await member("alex", 1), await publish()];
-    await Promise.all([tasks.claimTask(id, alex), tasks.cancelTask(id, 1, "Not needed", "casey")]);
+    await Promise.all([tasks.claimTask(id, alex), tasks.cancelTask(id, 1, "Not needed", { actor: "casey", accountId: "casey", name: "casey", memberId: null })]);
     expect((await tasks.getTask(id))?.status).toBe("cancelled");
     expect(await held()).toEqual([]);
   });

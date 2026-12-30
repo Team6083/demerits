@@ -7,18 +7,19 @@ import { useEffect, useState } from "react";
 
 import { Alert, Button, HStack, Link, Stack, Text } from "@chakra-ui/react";
 import { FactList, TitleBar } from "@team6083/ui";
-import { LuArrowLeft, LuBan, LuCopy, LuPencil, LuUserCheck } from "react-icons/lu";
+import { LuArrowLeft, LuBan, LuCopy, LuPencil, LuRepeat, LuUserCheck } from "react-icons/lu";
 
 import { cancelTaskAction } from "@/app/task-actions";
 import { useDates } from "@/components/common/format";
 import type { TaskDTO } from "@/lib/data/dto";
-import type { TaskPeople } from "@/lib/data/task-data";
+import type { AssignmentRow, TaskPeople } from "@/lib/data/task-data";
 import { taskPhase, type TaskRules } from "@/lib/tasks";
 import AssignDialog from "./AssignDialog";
 import { PublishDialog, ReasonDialog, TaskTextDialog } from "./dialogs";
 import MyPart from "./MyPart";
 import PeopleSection from "./PeopleSection";
 import PhaseBadge from "./PhaseBadge";
+import { type Decision, ResultActions, ResultDialog } from "./results";
 import { useNow, useTimeLeft } from "./time";
 
 /** A task's page: the announcement, who does it, and what the viewer can do. */
@@ -40,6 +41,11 @@ export default function TaskView(props: {
   const phase = taskPhase(task, now);
   const [open, setOpen] = useState<"edit" | "cancel" | "copy" | "assign" | null>(null);
   const close = () => setOpen(null);
+  const [deciding, setDeciding] = useState<{ decision: Decision; assignment: AssignmentRow } | null>(null);
+  // The places to publish again. Set as a decision is opened: the page may refresh before the form does.
+  const [missed, setMissed] = useState(0);
+  const [republishing, setRepublishing] = useState(false);
+  const draft = { title: task.title, description: task.description, standard: task.standard, points: task.points, slots: task.slots };
 
   // Claims close by the clock while the page is open: fetch the order people are chosen in.
   const router = useRouter();
@@ -67,6 +73,13 @@ export default function TaskView(props: {
         <TitleBar title={task.title} after={<PhaseBadge phase={phase} />} description={t("number", { number: task.number })} />
       </Stack>
 
+      {(people.republishedFrom || people.republishedAs.length > 0) && (
+        <HStack wrap="wrap" gap={3} textStyle="sm">
+          {people.republishedFrom && <Link asChild><NextLink href={`/tasks/${people.republishedFrom.id}`}>{t("republishedFrom", { number: people.republishedFrom.number })}</NextLink></Link>}
+          {people.republishedAs.map((again) => <Link key={again.id} asChild><NextLink href={`/tasks/${again.id}`}>{t("republishedAs", { number: again.number })}</NextLink></Link>)}
+        </HStack>
+      )}
+
       {task.cancelReason && (
         <Alert.Root status="neutral">
           <Alert.Indicator />
@@ -74,7 +87,7 @@ export default function TaskView(props: {
         </Alert.Root>
       )}
 
-      <MyPart task={task} people={people} phase={phase} myId={myId} />
+      <MyPart task={task} people={people} phase={phase} myId={myId} now={now} />
       {canEdit && phase === "waiting" && people.ranked && (overdue
         ? (
           <Alert.Root status="warning">
@@ -102,12 +115,23 @@ export default function TaskView(props: {
         </Stack>
       )}
 
-      {(task.status === "open" || people.assignments.length > 0) && <PeopleSection people={people} myId={myId} />}
+      {(task.status === "open" || people.assignments.length > 0) && (
+        <PeopleSection people={people} myId={myId} taskDueAt={task.dueAt} now={now}
+          actions={canEdit ? (a) => (
+            <ResultActions assignment={a} mine={a.memberId === myId} now={now} onPick={(decision) => {
+              setMissed(people.toRepublish + 1);
+              setDeciding({ decision, assignment: a });
+            }} />
+          ) : undefined} />
+      )}
 
       {canEdit && (
         <HStack wrap="wrap">
           {(task.status === "open" || task.status === "assigned") && <Button size="sm" variant="outline" onClick={() => setOpen("edit")}><LuPencil />{t("edit")}</Button>}
-          {task.status === "open" && <Button size="sm" variant="outline" colorPalette="red" onClick={() => setOpen("cancel")}><LuBan />{t("cancel")}</Button>}
+          {(task.status === "open" || task.status === "assigned") && <Button size="sm" variant="outline" colorPalette="red" onClick={() => setOpen("cancel")}><LuBan />{t("cancel")}</Button>}
+          {people.toRepublish > 0 && (
+            <Button size="sm" onClick={() => { setMissed(people.toRepublish); setRepublishing(true); }}><LuRepeat />{t("republish", { count: people.toRepublish })}</Button>
+          )}
           {(task.status === "closed" || task.status === "cancelled") && <Button size="sm" variant="outline" onClick={() => setOpen("copy")}><LuCopy />{t("copy")}</Button>}
         </HStack>
       )}
@@ -116,9 +140,15 @@ export default function TaskView(props: {
       {open === "edit" && <TaskTextDialog task={task} onClose={close} />}
       {open === "cancel" && (
         <ReasonDialog onClose={close} title={t("cancelTitle", { title: task.title })} submitLabel={t("cancel")} label={t("reason")}
-          helper={t("cancelReasonHelp")} done={t("cancelled")} onSubmit={(input) => cancelTaskAction(task.id, task.version, input)} />
+          helper={t(task.status === "assigned" ? "cancelAssignedHelp" : "cancelReasonHelp")} done={t("cancelled")} onSubmit={(input) => cancelTaskAction(task.id, task.version, input)} />
       )}
-      {open === "copy" && <PublishDialog onClose={close} rules={rules} timeZone={timeZone} draft={{ title: task.title, description: task.description, standard: task.standard, points: task.points, slots: task.slots }} />}
+      {open === "copy" && <PublishDialog onClose={close} rules={rules} timeZone={timeZone} draft={draft} />}
+      {deciding && (
+        <ResultDialog {...deciding} now={now} onClose={() => setDeciding(null)} onMissed={() => setRepublishing(true)} />
+      )}
+      {republishing && (
+        <PublishDialog onClose={() => setRepublishing(false)} rules={rules} timeZone={timeZone} source={{ republishedFrom: task.id }} draft={{ ...draft, slots: missed }} />
+      )}
     </Stack>
   );
 }

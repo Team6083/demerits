@@ -21,7 +21,9 @@ export type ActionErrorCode =
   | "ranking_changed"
   /** The task's due time has passed, so nobody can be assigned to it any more. */
   | "task_overdue"
-  /** A penalty made by a task: changed from the task's page only. */
+  /** Officers cannot decide about their own part of a task. */
+  | "own_task"
+  /** A penalty or violation made by a task: changed from the task's page only. */
   | "managed_by_task"
   | "internal_error";
 

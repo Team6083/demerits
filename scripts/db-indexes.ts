@@ -33,6 +33,7 @@ export const INDEXES: IndexSpec[] = [
   spec("Task", ["number"], true),
   spec("Task", ["status"], false),
   spec("Task", ["reportId"], false),
+  spec("Task", ["republishedFromId"], false),
   spec("TaskClaim", ["taskId", "memberId"], true),
   spec("TaskClaim", ["memberId"], false),
   spec("TaskAssignment", ["taskId"], false),

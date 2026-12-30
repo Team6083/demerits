@@ -1,17 +1,17 @@
 // Reports of work to do and the tasks published from them. The same rules as records.ts: every change checks the
 // version and leaves an audit entry, and callers check permissions first (src/lib/server-action.ts).
 
-import type { Prisma, Task } from "@/generated/prisma";
+import type { Prisma, Task, TaskAssignment } from "@/generated/prisma";
 import { type ActionResult, fail, ok } from "../action-result";
 import { diffChanges } from "../audit";
 import prisma from "../prisma";
 import { currentSeason, dateFilter, seasonRanges } from "../seasons";
 import type { Person } from "../session";
 import { pointsOf } from "../summary";
-import { type ClaimBlock, claimBlock, claimsCloseAt, pointsToClear, rankClaims, type RankedClaim, reviewBy, taskPhase, type TaskStatus } from "../tasks";
-import type { AssignInput, ReportInput, TaskInput, TaskTextInput } from "../validation";
+import { type ClaimBlock, claimBlock, claimsCloseAt, pointsForMissing, pointsToClear, rankClaims, type RankedClaim, reviewBy, taskPhase, type TaskStatus } from "../tasks";
+import type { AssignInput, ReportInput, ReturnInput, TaskInput, TaskTextInput } from "../validation";
 import { toLocalDate } from "../zoned-time";
-import { audit, getSettings, listSeasons, nextNumbers, NUMBERED, PENALTY_FIELDS, updateVersioned } from "./records";
+import { audit, getSettings, listSeasons, nextNumbers, NUMBERED, PENALTY_FIELDS, updateVersioned, VIOLATION_FIELDS } from "./records";
 import { transact } from "./transaction";
 
 const REPORT_FIELDS = ["title", "description", "photoUrl", "desiredBy", "reviewBy", "reporterName", "reporterMemberId", "status"] as const;
@@ -107,7 +107,12 @@ export async function declineReport(id: string, version: number, reason: string,
 
 // ---- Tasks ----
 
-export type TaskSource = { report?: { id: string; version: number } };
+export type TaskSource = {
+  /** The report it comes from, as the officer saw it. */
+  report?: { id: string; version: number };
+  /** The task it repeats because people did not do theirs in time. */
+  republishedFrom?: string;
+};
 
 /**
  * Marks the report a task comes from as accepted. An accepted one can be split into more tasks. Returns its
@@ -139,12 +144,14 @@ export async function publishTask(input: TaskInput, source: TaskSource, actor: s
   if (fields.length > 0) return fail("invalid_request", { fields });
 
   return transact(async (tx) => {
+    const original = source.republishedFrom ? await tx.task.findUnique({ where: { id: source.republishedFrom } }) : null;
+    if (source.republishedFrom && !original) return fail("not_found");
     const reportNumber = source.report ? await acceptReport(tx, source.report, publishedAt, actor) : undefined;
     if (reportNumber === null) return fail("version_conflict");
     const [number] = await nextNumbers(tx, "task", 1);
-    const data = { ...input, number, publishedAt, claimsCloseAt: closeAt, status: "open", createdBy: actor, reportId: source.report?.id ?? null };
+    const data = { ...input, number, publishedAt, claimsCloseAt: closeAt, status: "open", createdBy: actor, reportId: source.report?.id ?? null, republishedFromId: original?.id ?? null };
     const task = await tx.task.create({ data });
-    await audit(tx, { actor, action: "create", objectType: "task", objectId: task.id, changes: diffChanges(null, { ...data, reportNumber }, [...NUMBERED, ...TASK_FIELDS, "reportNumber"]) });
+    await audit(tx, { actor, action: "create", objectType: "task", objectId: task.id, changes: diffChanges(null, { ...data, reportNumber, republishedFrom: original?.number }, [...NUMBERED, ...TASK_FIELDS, "reportNumber", "republishedFrom"]) });
     return ok({ id: task.id });
   });
 }
@@ -157,17 +164,170 @@ export async function updateTaskText(id: string, version: number, input: TaskTex
     tx.task.updateMany({ where: { id, version }, data: { ...input, version: { increment: 1 } } }));
 }
 
-/** Cancels a task nobody has been assigned to yet, which frees everyone who claimed it. */
-export async function cancelTask(id: string, version: number, reason: string, actor: string): Promise<ActionResult> {
+/**
+ * Cancels a task: everyone who claimed it is free, and the parts not decided yet are cancelled for the same reason,
+ * which does not count as missing them. Parts already decided stay as they are.
+ */
+export async function cancelTask(id: string, version: number, reason: string, officer: Person): Promise<ActionResult> {
+  const { actor } = officer;
   return transact(async (tx) => {
     const before = await tx.task.findUnique({ where: { id } });
     if (!before) return fail("not_found");
-    if (before.version !== version || before.status !== "open") return fail("version_conflict");
+    if (before.version !== version || !["open", "assigned"].includes(before.status)) return fail("version_conflict");
+    const going = await tx.taskAssignment.findMany({ where: { taskId: id, status: { in: GOING } } });
+    if (going.some((a) => a.memberId === officer.memberId)) return fail("own_task");
     const after = { status: "cancelled", cancelReason: reason };
     await tx.task.update({ where: { id }, data: { ...after, version: { increment: 1 } } });
     await tx.taskClaim.updateMany({ where: { taskId: id, status: "pending" }, data: { status: "not_selected" } });
+    for (const assignment of going) await settle(tx, assignment, { status: "cancelled", resolveNote: reason }, actor);
     await tx.taskHold.deleteMany({ where: { taskId: id } });
     await audit(tx, { actor, action: "update", objectType: "task", objectId: id, changes: diffChanges(before, { ...before, ...after }, ["status", "cancelReason"]) });
+    return ok();
+  });
+}
+
+// ---- Work and results ----
+
+/** Assignment statuses still waiting for a result. */
+const GOING = ["active", "submitted"];
+const ASSIGNMENT_FIELDS = ["status", "dueAt", "evidenceUrl", "returnNote", "resolveNote"] as const;
+
+/** Writes a change to someone's part of a task, with its audit entry. */
+async function changeAssignment(tx: Db, before: TaskAssignment, data: Partial<TaskAssignment>, actor: string) {
+  await tx.taskAssignment.update({ where: { id: before.id }, data: { ...data, version: { increment: 1 } } });
+  await audit(tx, { actor, action: "update", objectType: "assignment", objectId: before.id, changes: diffChanges(before, { ...before, ...data }, ASSIGNMENT_FIELDS) });
+}
+
+/**
+ * Gives someone's part of a task its result and frees them for another task. The points set aside are cleared when it
+ * is done; otherwise the penalty goes, and the points are outstanding again.
+ */
+async function settle(tx: Db, before: TaskAssignment, result: { status: "done" | "missed" | "cancelled" } & Partial<TaskAssignment>, actor: string) {
+  const penalty = before.penaltyId ? await tx.penalty.findUnique({ where: { id: before.penaltyId } }) : null;
+  if (penalty && result.status === "done") {
+    await tx.penalty.update({ where: { id: penalty.id }, data: { completed: true, version: { increment: 1 } } });
+    await audit(tx, { actor, action: "update", objectType: "penalty", objectId: penalty.id, changes: diffChanges(penalty, { ...penalty, completed: true }, ["completed"]) });
+  } else if (penalty) {
+    await tx.penalty.delete({ where: { id: penalty.id } });
+    await audit(tx, { actor, action: "delete", objectType: "penalty", objectId: penalty.id, changes: diffChanges(penalty, null, [...NUMBERED, ...PENALTY_FIELDS]) });
+  }
+  await tx.taskHold.deleteMany({ where: { id: before.memberId, taskId: before.taskId } });
+  await changeAssignment(tx, before, { ...result, resolvedBy: actor, resolvedAt: new Date(), ...(result.status === "done" ? {} : { penaltyId: null }) }, actor);
+}
+
+/**
+ * Closes the task once everyone's part has a result. It always writes the task: two officers deciding about the last
+ * two people at once must collide, or each would still see the other one going.
+ */
+async function closeIfSettled(tx: Db, task: Task, actor: string) {
+  const going = await tx.taskAssignment.count({ where: { taskId: task.id, status: { in: GOING } } });
+  const status = going === 0 ? "closed" : task.status;
+  await tx.task.update({ where: { id: task.id }, data: { status, version: { increment: 1 } } });
+  if (status !== task.status) {
+    await audit(tx, { actor, action: "update", objectType: "task", objectId: task.id, changes: diffChanges(task, { ...task, status }, ["status"]) });
+  }
+}
+
+/** Hands in one's own work: the link to the photos. Late is allowed; the officer decides what it counts as. */
+export async function submitWork(id: string, version: number, evidenceUrl: string, person: Person): Promise<ActionResult> {
+  return transact(async (tx) => {
+    const before = await tx.taskAssignment.findUnique({ where: { id } });
+    if (!before || before.memberId !== person.memberId) return fail("not_found");
+    if (before.version !== version || before.status !== "active") return fail("version_conflict");
+    await changeAssignment(tx, before, { status: "submitted", evidenceUrl, submittedAt: new Date() }, person.actor);
+    return ok();
+  });
+}
+
+/** Runs an officer's decision about someone's part, once it is certain they may take it and saw its current state. */
+function decide(
+  id: string,
+  version: number,
+  from: string[],
+  officer: Person,
+  run: (tx: Db, assignment: TaskAssignment, task: Task) => Promise<ActionResult>,
+): Promise<ActionResult> {
+  return transact(async (tx) => {
+    const assignment = await tx.taskAssignment.findUnique({ where: { id } });
+    const task = assignment && await tx.task.findUnique({ where: { id: assignment.taskId } });
+    if (!assignment || !task) return fail("not_found");
+    if (assignment.memberId === officer.memberId) return fail("own_task");
+    if (assignment.version !== version || !from.includes(assignment.status)) return fail("version_conflict");
+    return run(tx, assignment, task);
+  });
+}
+
+/** Confirms the work meets the standard, which clears the points. */
+export function confirmWork(id: string, version: number, officer: Person): Promise<ActionResult> {
+  return decide(id, version, ["submitted"], officer, async (tx, assignment, task) => {
+    await settle(tx, assignment, { status: "done" }, officer.actor);
+    await closeIfSettled(tx, task, officer.actor);
+    return ok();
+  });
+}
+
+/** Sends the work back to be done again. Once the due time has passed, that takes a new one. */
+export async function returnWork(id: string, version: number, input: ReturnInput, officer: Person): Promise<ActionResult> {
+  const seasons = seasonRanges(await listSeasons());
+  return decide(id, version, ["submitted"], officer, async (tx, assignment) => {
+    const now = new Date();
+    const until = currentSeason(seasons, assignment.dueAt)?.until;
+    const problem = !input.dueAt ? (now > assignment.dueAt ? "required" : null)
+      : input.dueAt <= now ? "not_in_future" : until && input.dueAt >= until ? "outside_season" : null;
+    if (problem) return fail("invalid_request", { fields: [{ field: "dueAt", code: problem }] });
+
+    const dueAt = input.dueAt ?? assignment.dueAt;
+    const penalty = assignment.penaltyId ? await tx.penalty.findUnique({ where: { id: assignment.penaltyId } }) : null;
+    if (penalty && dueAt.getTime() !== penalty.scheduledOn.getTime()) {
+      await tx.penalty.update({ where: { id: penalty.id }, data: { scheduledOn: dueAt, version: { increment: 1 } } });
+      await audit(tx, {
+        actor: officer.actor, action: "update", objectType: "penalty", objectId: penalty.id,
+        changes: diffChanges(penalty, { ...penalty, scheduledOn: dueAt }, ["scheduledOn"]),
+      });
+    }
+    await changeAssignment(tx, assignment, { status: "active", returnNote: input.reason, dueAt }, officer.actor);
+    return ok();
+  });
+}
+
+/** How many tasks a member has missed in the season `date` falls in. */
+export async function missedInSeason(db: Db, memberId: string, date: Date): Promise<number> {
+  const range = dateFilter(currentSeason(seasonRanges(await db.season.findMany()), date));
+  return db.taskAssignment.count({ where: { memberId, status: "missed", dueAt: range } });
+}
+
+/**
+ * Records that someone did not do their part in time. Their points are outstanding again; from the second time in a
+ * season on (a setting), a violation adds points, dated when the work was due.
+ */
+export async function markMissed(id: string, version: number, officer: Person): Promise<ActionResult> {
+  const { actor } = officer;
+  const settings = await getSettings();
+  return decide(id, version, GOING, officer, async (tx, assignment, task) => {
+    if (new Date() <= assignment.dueAt) return fail("version_conflict");
+    const { memberId, dueAt } = assignment;
+    const points = pointsForMissing(await missedInSeason(tx, memberId, dueAt) + 1, settings);
+    let violationId: string | null = null;
+    if (points > 0) {
+      const [number] = await nextNumbers(tx, "violation", 1);
+      const data = { number, occurredAt: dueAt, memberId, reason: task.title, points, category: "general", note: null, taskId: task.id };
+      violationId = (await tx.violation.create({ data })).id;
+      await audit(tx, {
+        actor, action: "create", objectType: "violation", objectId: violationId,
+        changes: diffChanges(null, { ...data, missedTask: task.number }, [...NUMBERED, ...VIOLATION_FIELDS, "missedTask"]),
+      });
+    }
+    await settle(tx, assignment, { status: "missed", violationId }, actor);
+    await closeIfSettled(tx, task, actor);
+    return ok();
+  });
+}
+
+/** Takes someone off a task for a good reason: it does not count as missed. */
+export function cancelAssignment(id: string, version: number, reason: string, officer: Person): Promise<ActionResult> {
+  return decide(id, version, GOING, officer, async (tx, assignment, task) => {
+    await settle(tx, assignment, { status: "cancelled", resolveNote: reason }, officer.actor);
+    await closeIfSettled(tx, task, officer.actor);
     return ok();
   });
 }
@@ -314,7 +474,7 @@ export async function assignTask(id: string, version: number, input: AssignInput
           number: numbers[i], scheduledOn: task.dueAt, memberId, supervisorId: null, task: task.title, points, category: "general", completed: false, note: null, taskId: id,
         };
         const penalty = await tx.penalty.create({ data });
-        await audit(tx, { actor, action: "create", objectType: "penalty", objectId: penalty.id, changes: diffChanges(null, data, [...NUMBERED, ...PENALTY_FIELDS]) });
+        await audit(tx, { actor, action: "create", objectType: "penalty", objectId: penalty.id, changes: diffChanges(null, { ...data, taskNumber: task.number }, [...NUMBERED, ...PENALTY_FIELDS, "taskNumber"]) });
         await tx.taskAssignment.create({ data: { taskId: id, memberId, source, points, outstandingAtAssign: outstanding, dueAt: task.dueAt, penaltyId: penalty.id } });
       }
       const chosen = selected.map((c) => c.memberId);

@@ -83,7 +83,8 @@
       "too_many_reports": "You already have 10 reports waiting for review. Wait for an officer to handle them, or withdraw one.",
       "ranking_changed": "The order or points just changed. Look at the new result, then confirm again.",
       "task_overdue": "This task is past its due time, so nobody can be assigned any more. Cancel it and publish it again.",
-      "managed_by_task": "This record comes from a task. Change it on the task's page."
+      "managed_by_task": "This record comes from a task. Change it on the task's page.",
+      "own_task": "You cannot decide about your own task. Ask another officer."
     },
     "blocked_by_dependency": "This member cannot be deleted while {list} still name them. Mark them inactive instead.",
     "blockers": {
@@ -110,7 +111,8 @@
       "before_claims_close": "Too early: must be after claims close",
       "outside_season": "Must be within the current season",
       "too_many_people": "More people than the task takes",
-      "slots_left": "There are places left: assign more people, or tick the box to take fewer"
+      "slots_left": "There are places left: assign more people, or tick the box to take fewer",
+      "not_in_future": "Must be later than now"
     },
     "claim": {
       "not_linked": "Your account is not linked to a member yet. Ask an officer to put your email on your record.",
@@ -182,7 +184,8 @@
       "category": "Category"
     },
     "addMany": "Add {count}",
-    "categoryHelp": "Filled in from the reason. Safety points are only cleared by retaking the safety course."
+    "categoryHelp": "Filled in from the reason. Safety points are only cleared by retaking the safety course.",
+    "missedTask": "Task not done: {title}"
   },
   "MemberPicker": {
     "search": "Search names",
@@ -352,7 +355,8 @@
       "link": "Account links",
       "settings": "Rules and reminders",
       "report": "Reports",
-      "task": "Tasks"
+      "task": "Tasks",
+      "assignment": "Task work"
     },
     "subjects": {
       "violation": "{hasNumber, select, yes {Violation #{number}} other {A violation}}",
@@ -364,7 +368,8 @@
       "link": "{hasName, select, yes {link for account \"{name}\"} other {an account link}}",
       "settings": "Rules and reminders",
       "report": "{hasNumber, select, yes {Report #{number}} other {A report}}",
-      "task": "{hasNumber, select, yes {Task #{number}} other {A task}}"
+      "task": "{hasNumber, select, yes {Task #{number}} other {A task}}",
+      "assignment": "{hasName, select, yes {{name}, on task #{number}} other {Someone''s work on a task}}"
     },
     "kinds": {
       "violation_reason": "Violation reason",
@@ -412,9 +417,14 @@
       "dueAt": "Due",
       "cancelReason": "Reason for cancelling",
       "reportNumber": "From report number",
-      "taskId": "Task",
       "claimedBy": "Claimed by",
-      "assignedTo": "Assigned to"
+      "assignedTo": "Assigned to",
+      "evidenceUrl": "Photo link",
+      "returnNote": "Sent back because",
+      "resolveNote": "Cancelled because",
+      "taskNumber": "From task no.",
+      "missedTask": "Missed task no.",
+      "republishedFrom": "Repeats task no."
     },
     "syncActor": "Keycloak group sync",
     "statuses": {
@@ -425,7 +435,11 @@
       "open": "Open for claims",
       "assigned": "In progress",
       "closed": "Finished",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "active": "In progress",
+      "submitted": "Handed in",
+      "done": "Done",
+      "missed": "Missed"
     }
   },
   "Reminders": {
@@ -470,7 +484,9 @@
       "shortClaimHours": "Short tasks can be claimed for (hours)",
       "claimHours": "Other tasks can be claimed for (hours)",
       "reviewHours": "Review reports within (hours)",
-      "sameDayReviewDays": "Review the same day when wanted within (days)"
+      "sameDayReviewDays": "Review the same day when wanted within (days)",
+      "missedFrom": "Add points from which missed task in a season",
+      "missedPoints": "Points added each time"
     },
     "pointsValue": "{points} points",
     "daysValue": "{days, plural, =0 {On the day only} one {# day} other {# days}}",
@@ -482,7 +498,7 @@
     "dueSoonError": "Must be 0 to 30",
     "reminders": "Reminders",
     "tasks": "Tasks",
-    "tasksDescription": "Changes apply to later reports and tasks; tasks already published stay as they are.",
+    "tasksDescription": "Changes apply to later reports and tasks; tasks already published stay as they are. Points for missed tasks follow the settings when an officer marks them.",
     "rangeError": "Must be {min} to {max}",
     "values": {
       "minutesPerPoint": "{value, plural, one {# minute} other {# minutes}}",
@@ -491,7 +507,9 @@
       "shortClaimHours": "{value, plural, one {# hour} other {# hours}}",
       "claimHours": "{value, plural, one {# hour} other {# hours}}",
       "reviewHours": "{value, plural, one {# hour} other {# hours}}",
-      "sameDayReviewDays": "{value, plural, one {# day} other {# days}}"
+      "sameDayReviewDays": "{value, plural, one {# day} other {# days}}",
+      "missedFrom": "No. {value}",
+      "missedPoints": "{value, plural, one {# point} other {# points}}"
     }
   },
   "Categories": {
@@ -616,13 +634,24 @@
       "waiting": "Claims have closed",
       "waitingHelp": "Waiting for an officer to confirm who does it.",
       "selected": "You were chosen; you can start",
-      "selectedHelp": "Take a photo before you start. You will need before and after photos when you are done.",
+      "selectedHelp": "Take a photo before you start. When you are done, post the before and after photos on Slack, then hand in here.",
       "notSelected": "You were not chosen this time",
-      "notSelectedHelp": "You can claim another task right away."
+      "notSelectedHelp": "You can claim another task right away.",
+      "returned": "There is more to do",
+      "late": "The due time has passed",
+      "lateHelp": "You can still hand in. It is marked late, and an officer decides whether it counts.",
+      "submitted": "Handed in",
+      "submittedHelp": "Waiting for an officer to check it against the standard.",
+      "done": "Done",
+      "doneHelp": "{points, plural, one {# point} other {# points}} cleared.",
+      "missed": "This was not done in time",
+      "missedHelp": "Your points were not cleared and are outstanding again. You can claim another task.",
+      "cancelled": "Your part was cancelled",
+      "cancelledHelp": "It does not count as missed, and your points are outstanding again. Reason: {note}"
     },
     "me": "You",
     "people": "Doing it",
-    "personLine": "{source, select, direct {Assigned by an officer · } other {}}clears {points, plural, one {# point} other {# points}}",
+    "personLine": "{source, select, direct {Assigned by an officer · } other {}}{status, select, missed {no points cleared} cancelled {no points cleared} other {clears {points, plural, one {# point} other {# points}}}}",
     "nameJoin": ", ",
     "notSelected": "Claimed but not chosen: {names}",
     "assignment": {
@@ -655,6 +684,43 @@
     "directEmpty": "Nobody can be assigned right now. Take fewer people, or cancel the task.",
     "fewerSlots": "Stop looking: take {count, plural, one {# person} other {# people}} instead",
     "assignHelp": "This schedules a penalty for each person. Points are fixed as of now and not worked out again.",
-    "dueBeforeAssigned": "The due time passed before anyone was confirmed. Cancel this task, then copy it into a new one."
+    "dueBeforeAssigned": "The due time passed before anyone was confirmed. Cancel this task, then copy it into a new one.",
+    "cancelAssignedHelp": "Every member can see it. Anyone without a result yet is cancelled too: their points are outstanding again, and it does not count as missed.",
+    "redoBy": "New due time {due}",
+    "evidence": "Before and after photos",
+    "late": "Late",
+    "noteLine": "{status, select, cancelled {Cancelled because: {note}} other {Sent back because: {note}}}",
+    "republish": "Publish again ({count, plural, one {# person} other {# people}})",
+    "republishedFrom": "Repeats task #{number}",
+    "republishedAs": "Published again as task #{number}",
+    "submitWork": {
+      "title": "Hand in",
+      "submit": "Hand in",
+      "done": "Handed in; an officer will check it",
+      "evidenceUrl": "Photo link",
+      "help": "Paste the link to the Slack message with the before and after photos",
+      "late": "The due time has passed, so this will be marked late."
+    },
+    "result": {
+      "own": "Another officer has to decide about your own task.",
+      "confirm": "Confirm done",
+      "confirmTitle": "Is {name} done?",
+      "confirmMessage": "Check the photos against the standard first. This clears {points, plural, one {# point} other {# points}} and cannot be changed afterwards.",
+      "confirmed": "Confirmed",
+      "return": "Send back",
+      "returnTitle": "Send back {name}''s work",
+      "returnHelp": "Say what is missing. Only they and officers see it",
+      "newDueAt": "New due time",
+      "newDueAtHelp": "Leave empty to keep the current one",
+      "newDueAtNeeded": "The due time has passed, so set a new one",
+      "returned": "Sent back",
+      "missed": "Not done",
+      "missedTitle": "Did {name} not finish?",
+      "missedMessage": "The {points, plural, one {# point} other {# points}} set aside will be outstanding again. This is no. {nth} this season, which {added, plural, =0 {adds no points} one {adds # point} other {adds # points}}. The form to publish the task again opens next.",
+      "cancel": "Cancel this person",
+      "cancelTitle": "Cancel {name}''s part",
+      "cancelHelp": "For a good reason. Their points are outstanding again, and it does not count as missed. Only they and officers see the reason.",
+      "cancelled": "Cancelled"
+    }
   }
 }

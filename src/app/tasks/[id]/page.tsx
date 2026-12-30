@@ -20,7 +20,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const [task, rules, link] = await Promise.all([getTask(id), getSettings(), loadAccountLink(gate.viewer)]);
   if (!task) notFound();
   const myId = link.status === "linked" ? link.memberId : null;
-  const people = await loadTaskPeople(task, { memberId: myId, canEdit: gate.viewer.canEdit });
+  const people = await loadTaskPeople(task, { memberId: myId, canEdit: gate.viewer.canEdit }, rules);
 
   return (
     <PageColumn>

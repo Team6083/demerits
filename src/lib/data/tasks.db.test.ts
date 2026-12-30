@@ -76,8 +76,8 @@ describe.skipIf(!hasTestDatabase)("reports and tasks", () => {
     const result = await tasks.publishTask(task(), {}, "casey");
     if (!result.ok) throw new Error(result.code);
     expect(await tasks.updateTaskText(result.data.id, 1, { description: "Behind the lathe", standard: "No dust left" }, "casey")).toMatchObject({ ok: true });
-    expect(await tasks.cancelTask(result.data.id, 2, "Not needed", "casey")).toMatchObject({ ok: true });
+    expect(await tasks.cancelTask(result.data.id, 2, "Not needed", person("casey"))).toMatchObject({ ok: true });
     expect(await tasks.updateTaskText(result.data.id, 3, { description: null, standard: "Any" }, "casey")).toMatchObject({ code: "version_conflict" });
-    expect(await tasks.cancelTask(result.data.id, 3, "Again", "casey")).toMatchObject({ code: "version_conflict" });
+    expect(await tasks.cancelTask(result.data.id, 3, "Again", person("casey"))).toMatchObject({ code: "version_conflict" });
   });
 });

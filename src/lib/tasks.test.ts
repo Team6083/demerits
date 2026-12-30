@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { claimBlock, claimsCloseAt, DEFAULT_TASK_RULES, pointsToClear, rankClaims, reviewBy, taskPhase, timeLeft } from "./tasks";
+import { claimBlock, claimsCloseAt, DEFAULT_TASK_RULES, pointsForMissing, pointsToClear, rankClaims, reviewBy, taskPhase, timeLeft } from "./tasks";
 import { parseLocalDateTime } from "./zoned-time";
 
 const TZ = "Asia/Taipei";
@@ -111,5 +111,11 @@ describe("pointsToClear", () => {
   it("never clears more than is outstanding", () => {
     expect(pointsToClear(3, 1)).toBe(1);
     expect(pointsToClear(2, 5)).toBe(2);
+  });
+});
+
+describe("pointsForMissing", () => {
+  it("adds nothing the first time in a season, and a point each time after", () => {
+    expect([1, 2, 3].map((nth) => pointsForMissing(nth, DEFAULT_TASK_RULES))).toEqual([0, 1, 1]);
   });
 });

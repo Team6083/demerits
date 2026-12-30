@@ -51,6 +51,13 @@ Members clear general points by doing tasks:
    confirms the result, and fills places left by assigning members directly, or takes fewer people. Each person gets a
    penalty dated when the task is due, for the task's points or what they have outstanding if that is less. It can only
    be changed from the task.
+6. When the work is done, they hand in a link to the before and after photos. An officer checks it against the
+   standard and confirms it, which clears the points, or sends it back with a reason, and with a new due time once the
+   old one has passed. Handing in late is allowed and marked. Nobody decides about their own task.
+7. When someone does not finish in time, an officer marks it, and their points are outstanding again. The first time in
+   a season adds nothing; from the second on, each one adds a violation of 1 point dated when the task was due. The form
+   to publish the task again opens, for as many people as did not finish. With a good reason the officer cancels that
+   person's part instead, which does not count.
 
 The numbers above are the defaults; admins change them under Rules and reminders. A task keeps the numbers it was
 published with.

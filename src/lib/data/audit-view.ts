@@ -17,17 +17,31 @@ function recorded(changes: AuditChange[], field: string): unknown {
 
 export async function toAuditDTOs(entries: AuditEntry[]): Promise<AuditDTO[]> {
   const idsOf = (type: string) => [...new Set(entries.filter((e) => e.objectType === type).map((e) => e.objectId))];
-  const [violations, penalties, reports, tasks, members, seasons, links] = await Promise.all([
+  const [violations, penalties, reports, tasks, assignments, members, seasons, links] = await Promise.all([
     prisma.violation.findMany({ where: { id: { in: idsOf("violation") } }, select: { id: true, number: true } }),
     prisma.penalty.findMany({ where: { id: { in: idsOf("penalty") } }, select: { id: true, number: true } }),
     prisma.taskReport.findMany({ where: { id: { in: idsOf("report") } }, select: { id: true, number: true } }),
     prisma.task.findMany({ where: { id: { in: idsOf("task") } }, select: { id: true, number: true } }),
+    prisma.taskAssignment.findMany({ where: { id: { in: idsOf("assignment") } }, select: { id: true, taskId: true, memberId: true } }),
     prisma.member.findMany({ where: { id: { in: idsOf("member") } }, select: { id: true, name: true } }),
     prisma.season.findMany({ where: { id: { in: idsOf("season") } }, select: { id: true, name: true } }),
     prisma.accountLink.findMany({ where: { id: { in: idsOf("link") } }, select: { id: true, accountName: true } }),
   ]);
   const numbers = new Map([...violations, ...penalties, ...reports, ...tasks].map((r) => [r.id, r.number]));
   const names = new Map([...members, ...seasons, ...links.map((l) => ({ id: l.id, name: l.accountName }))].map((r) => [r.id, r.name]));
+  // Someone's part of a task goes by their name and the task's number.
+  if (assignments.length > 0) {
+    const [people, theirTasks] = await Promise.all([
+      prisma.member.findMany({ where: { id: { in: assignments.map((a) => a.memberId) } }, select: { id: true, name: true } }),
+      prisma.task.findMany({ where: { id: { in: assignments.map((a) => a.taskId) } }, select: { id: true, number: true } }),
+    ]);
+    for (const a of assignments) {
+      const name = people.find((p) => p.id === a.memberId)?.name;
+      const number = theirTasks.find((task) => task.id === a.taskId)?.number;
+      if (name !== undefined) names.set(a.id, name);
+      if (number !== undefined) numbers.set(a.id, number);
+    }
+  }
   const nameField: Record<string, string> = { choice: "label", link: "accountName" };
   // Choices are deleted outright and never renamed, so their label in the entry is all there is.
 
