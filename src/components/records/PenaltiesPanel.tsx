@@ -103,7 +103,12 @@ export default function PenaltiesPanel(props: {
       cell: (r: PenaltyDTO) => <Link asChild><NextLink href={`/members/${r.memberId}`}>{nameOf(r.memberId)}</NextLink></Link>,
       sortValue: (r: PenaltyDTO) => nameOf(r.memberId),
     }]),
-    { key: "task", header: t("fields.task"), cell: (r) => <HStack gap={2}>{r.task}<CategoryBadge category={r.category} /></HStack>, sortValue: (r) => r.task, priority: fixedMemberId ? "primary" : undefined },
+    { key: "task", header: t("fields.task"), cell: (r) => (
+      <HStack gap={2}>
+        {r.taskId ? <Link asChild><NextLink href={`/tasks/${r.taskId}`}>{r.task}</NextLink></Link> : r.task}
+        <CategoryBadge category={r.category} />
+      </HStack>
+    ), sortValue: (r) => r.task, priority: fixedMemberId ? "primary" : undefined },
     { key: "points", header: t("fields.points"), cell: (r) => r.points, sortValue: (r) => r.points, numeric: true },
     {
       key: "status",
@@ -199,7 +204,8 @@ export default function PenaltiesPanel(props: {
         pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize, pageSizes: [25, 50, 100] }}
         emptyCell="—"
         empty={<EmptyState icon={<LuListChecks />} title={rows.length === 0 ? t("emptyTitle") : tc("noMatches")} />}
-        rowActions={isAdmin ? (r) => [
+        // A task's penalties are changed from the task's page, which their name links to.
+        rowActions={isAdmin ? (r) => (r.taskId ? [] : [
           r.completed
             ? { value: "reopen", label: t("markScheduled"), icon: <LuRotateCcw />,
                 onSelect: () => void run(() => setPenaltyCompletedAction(r.id, r.version, false), t("markedScheduled")) }
@@ -207,7 +213,7 @@ export default function PenaltiesPanel(props: {
                 onSelect: () => void run(() => setPenaltyCompletedAction(r.id, r.version, true), t("markedCompleted")) },
           { value: "edit", label: tc("edit"), icon: <LuPencil />, onSelect: () => setEditing(r) },
           { value: "delete", label: tc("delete"), icon: <LuTrash2 />, danger: true, onSelect: () => setDeleting(r) },
-        ] : undefined}
+        ]) : undefined}
       />
 
       {isAdmin && editing && (

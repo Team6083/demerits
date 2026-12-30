@@ -10,7 +10,5 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
-    // The tests that need MongoDB share one database (src/lib/data/test-database.ts).
-    fileParallelism: !process.env.TEST_DATABASE_URL,
   },
 });

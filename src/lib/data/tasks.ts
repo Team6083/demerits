@@ -1,16 +1,17 @@
 // Reports of work to do and the tasks published from them. The same rules as records.ts: every change checks the
 // version and leaves an audit entry, and callers check permissions first (src/lib/server-action.ts).
 
-import type { Prisma } from "@/generated/prisma";
+import type { Prisma, Task } from "@/generated/prisma";
 import { type ActionResult, fail, ok } from "../action-result";
 import { diffChanges } from "../audit";
 import prisma from "../prisma";
-import { currentSeason, seasonRanges } from "../seasons";
+import { currentSeason, dateFilter, seasonRanges } from "../seasons";
 import type { Person } from "../session";
-import { claimsCloseAt, reviewBy } from "../tasks";
-import type { ReportInput, TaskInput, TaskTextInput } from "../validation";
+import { pointsOf } from "../summary";
+import { type ClaimBlock, claimBlock, claimsCloseAt, pointsToClear, rankClaims, type RankedClaim, reviewBy, taskPhase, type TaskStatus } from "../tasks";
+import type { AssignInput, ReportInput, TaskInput, TaskTextInput } from "../validation";
 import { toLocalDate } from "../zoned-time";
-import { audit, getSettings, listSeasons, nextNumbers, NUMBERED, updateVersioned } from "./records";
+import { audit, getSettings, listSeasons, nextNumbers, NUMBERED, PENALTY_FIELDS, updateVersioned } from "./records";
 import { transact } from "./transaction";
 
 const REPORT_FIELDS = ["title", "description", "photoUrl", "desiredBy", "reviewBy", "reporterName", "reporterMemberId", "status"] as const;
@@ -156,10 +157,181 @@ export async function updateTaskText(id: string, version: number, input: TaskTex
     tx.task.updateMany({ where: { id, version }, data: { ...input, version: { increment: 1 } } }));
 }
 
+/** Cancels a task nobody has been assigned to yet, which frees everyone who claimed it. */
 export async function cancelTask(id: string, version: number, reason: string, actor: string): Promise<ActionResult> {
-  const before = await prisma.task.findUnique({ where: { id } });
-  if (before && before.status !== "open") return fail("version_conflict");
-  const after = { status: "cancelled", cancelReason: reason };
-  return updateVersioned("task", before, version, { ...before, ...after }, ["status", "cancelReason"], actor, (tx) =>
-    tx.task.updateMany({ where: { id, version, status: "open" }, data: { ...after, version: { increment: 1 } } }));
+  return transact(async (tx) => {
+    const before = await tx.task.findUnique({ where: { id } });
+    if (!before) return fail("not_found");
+    if (before.version !== version || before.status !== "open") return fail("version_conflict");
+    const after = { status: "cancelled", cancelReason: reason };
+    await tx.task.update({ where: { id }, data: { ...after, version: { increment: 1 } } });
+    await tx.taskClaim.updateMany({ where: { taskId: id, status: "pending" }, data: { status: "not_selected" } });
+    await tx.taskHold.deleteMany({ where: { taskId: id } });
+    await audit(tx, { actor, action: "update", objectType: "task", objectId: id, changes: diffChanges(before, { ...before, ...after }, ["status", "cancelReason"]) });
+    return ok();
+  });
+}
+
+// ---- Claims ----
+
+type Db = Prisma.TransactionClient;
+export type OutstandingPoints = { general: number; safety: number };
+
+/** Each member's outstanding points in the current season; pass `memberIds` to look at only some of them. */
+export async function outstandingPoints(db: Db, now: Date, memberIds?: string[]): Promise<(memberId: string) => OutstandingPoints> {
+  const range = dateFilter(currentSeason(seasonRanges(await db.season.findMany()), now));
+  const who = memberIds ? { memberId: { in: memberIds } } : {};
+  const violations = await db.violation.findMany({ where: { ...who, occurredAt: range }, select: { memberId: true, points: true, category: true } });
+  const penalties = await db.penalty.findMany({ where: { ...who, scheduledOn: range }, select: { memberId: true, points: true, category: true, completed: true } });
+  return (memberId) => {
+    const mine = (r: { memberId: string }) => r.memberId === memberId;
+    const { general, safety } = pointsOf(violations.filter(mine), penalties.filter(mine));
+    return { general: general.outstandingPoints, safety: safety.outstandingPoints };
+  };
+}
+
+/** Why the member may not claim the task now, or null when they may. */
+export async function claimBlockFor(db: Db, task: Task, memberId: string | null, now: Date): Promise<ClaimBlock | null> {
+  const member = memberId ? await db.member.findUnique({ where: { id: memberId } }) : null;
+  const hold = member ? await db.taskHold.findUnique({ where: { id: member.id } }) : null;
+  const points = member && (await outstandingPoints(db, now, [member.id]))(member.id);
+  return claimBlock({
+    member: member && points && { active: member.active, ...points },
+    phase: taskPhase({ status: task.status as TaskStatus, claimsCloseAt: task.claimsCloseAt }, now),
+    holding: hold ? (hold.taskId === task.id ? "this" : "other") : null,
+  });
+}
+
+/** Counts a claim or withdrawal on the task, only while it takes claims. False when it no longer does. */
+async function countClaim(tx: Db, taskId: string, by: 1 | -1, now: Date): Promise<boolean> {
+  const { count } = await tx.task.updateMany({ where: { id: taskId, status: "open", claimsCloseAt: { gt: now } }, data: { claimCount: { increment: by } } });
+  return count > 0;
+}
+
+const claimRefused = (reason: ClaimBlock) => fail("claim_refused", { reason });
+
+export async function claimTask(taskId: string, person: Person): Promise<ActionResult> {
+  const { memberId } = person;
+  if (!memberId) return claimRefused("not_linked");
+  try {
+    return await transact(async (tx) => {
+      // The server's clock decides the time of the claim, and whether it is in time.
+      const now = new Date();
+      const task = await tx.task.findUnique({ where: { id: taskId } });
+      if (!task) return fail("not_found");
+      const block = await claimBlockFor(tx, task, memberId, now);
+      if (block) return claimRefused(block);
+      if (!await countClaim(tx, taskId, 1, now)) return claimRefused("closed");
+      await tx.taskHold.create({ data: { id: memberId, taskId } });
+      await tx.taskClaim.upsert({
+        where: { taskId_memberId: { taskId, memberId } },
+        create: { taskId, memberId, claimedAt: now },
+        update: { claimedAt: now, status: "pending" },
+      });
+      await audit(tx, { actor: person.actor, action: "update", objectType: "task", objectId: taskId, changes: [{ field: "claimedBy", from: null, to: memberId }] });
+      return ok();
+    });
+  } catch (error) {
+    // Two claims at once by the same member: the other one took their hold.
+    if ((error as { code?: string }).code === "P2002") return claimRefused("busy");
+    throw error;
+  }
+}
+
+export async function withdrawClaim(taskId: string, person: Person): Promise<ActionResult> {
+  const { memberId } = person;
+  if (!memberId) return claimRefused("not_linked");
+  return transact(async (tx) => {
+    const claim = await tx.taskClaim.findUnique({ where: { taskId_memberId: { taskId, memberId } } });
+    if (claim?.status !== "pending") return fail("not_found");
+    if (!await countClaim(tx, taskId, -1, new Date())) return claimRefused("closed");
+    await tx.taskClaim.update({ where: { id: claim.id }, data: { status: "withdrawn" } });
+    await tx.taskHold.deleteMany({ where: { id: memberId, taskId } });
+    await audit(tx, { actor: person.actor, action: "update", objectType: "task", objectId: taskId, changes: [{ field: "claimedBy", from: memberId, to: null }] });
+    return ok();
+  });
+}
+
+// ---- Assigning ----
+
+/** The claims on a task in the order people are chosen, by their points now. */
+export async function rankedClaims(db: Db, task: Task, now: Date): Promise<RankedClaim[]> {
+  const claims = await db.taskClaim.findMany({ where: { taskId: task.id, status: "pending" } });
+  const ids = claims.map((c) => c.memberId);
+  const members = await db.member.findMany({ where: { id: { in: ids } }, select: { id: true, active: true } });
+  const active = new Set(members.filter((m) => m.active).map((m) => m.id));
+  const points = await outstandingPoints(db, now, ids);
+  return rankClaims(claims.map((c) => ({ memberId: c.memberId, claimedAt: c.claimedAt, points: points(c.memberId).general, active: active.has(c.memberId) })), task.slots);
+}
+
+/** Members an officer can assign directly: active, with general points outstanding and no task on hand, most points first. */
+export async function assignableMembers(db: Db, now: Date): Promise<{ memberId: string; name: string; points: number }[]> {
+  const members = await db.member.findMany({ where: { active: true }, select: { id: true, name: true } });
+  const holding = new Set((await db.taskHold.findMany({ select: { id: true } })).map((h) => h.id));
+  const points = await outstandingPoints(db, now);
+  return members
+    .map((m) => ({ memberId: m.id, name: m.name, points: points(m.id).general }))
+    .filter((m) => m.points > 0 && !holding.has(m.memberId))
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+}
+
+/**
+ * Confirms who does a task once claims have closed: the claimants the ranking chose, then the members the officer
+ * picked for the places left. `selected` is the ranking as the officer saw it; if points or claims have changed it
+ * since, nothing is written and the officer looks again. Each person gets a penalty not done yet, which sets their
+ * points aside so no second task can clear them.
+ */
+export async function assignTask(id: string, version: number, input: AssignInput, actor: string): Promise<ActionResult> {
+  try {
+    return await transact(async (tx) => {
+      const now = new Date();
+      const task = await tx.task.findUnique({ where: { id } });
+      if (!task) return fail("not_found");
+      if (task.version !== version || taskPhase({ status: task.status as TaskStatus, claimsCloseAt: task.claimsCloseAt }, now) !== "waiting") return fail("version_conflict");
+      if (now >= task.dueAt) return fail("task_overdue");
+
+      const ranked = await rankedClaims(tx, task, now);
+      const selected = ranked.filter((c) => c.selected);
+      if (selected.map((c) => c.memberId).join() !== input.selected.join()) return fail("ranking_changed");
+      const assignable = input.direct.length > 0 ? await assignableMembers(tx, now) : [];
+      const direct = assignable.filter((m) => input.direct.includes(m.memberId));
+      if (direct.length !== input.direct.length) return fail("ranking_changed");
+
+      const people = [
+        ...selected.map((c) => ({ memberId: c.memberId, points: c.points, source: "claim" })),
+        ...direct.map((m) => ({ memberId: m.memberId, points: m.points, source: "direct" })),
+      ];
+      const field = people.length === 0 ? "required" : people.length > task.slots ? "too_many_people" : people.length < task.slots && !input.fewerSlots ? "slots_left" : null;
+      if (field) return fail("invalid_request", { fields: [{ field: "direct", code: field }] });
+
+      // Everything is checked: write. Taking the numbers also keeps a penalty added by hand from slipping in between.
+      const numbers = await nextNumbers(tx, "penalty", people.length);
+      const after = { status: "assigned", slots: people.length, assignedAt: now };
+      await tx.task.update({ where: { id }, data: { ...after, version: { increment: 1 } } });
+      for (const [i, { memberId, points: outstanding, source }] of people.entries()) {
+        const points = pointsToClear(task.points, outstanding);
+        const data = {
+          number: numbers[i], scheduledOn: task.dueAt, memberId, supervisorId: null, task: task.title, points, category: "general", completed: false, note: null, taskId: id,
+        };
+        const penalty = await tx.penalty.create({ data });
+        await audit(tx, { actor, action: "create", objectType: "penalty", objectId: penalty.id, changes: diffChanges(null, data, [...NUMBERED, ...PENALTY_FIELDS]) });
+        await tx.taskAssignment.create({ data: { taskId: id, memberId, source, points, outstandingAtAssign: outstanding, dueAt: task.dueAt, penaltyId: penalty.id } });
+      }
+      const chosen = selected.map((c) => c.memberId);
+      await tx.taskClaim.updateMany({ where: { taskId: id, status: "pending", memberId: { in: chosen } }, data: { status: "selected" } });
+      await tx.taskClaim.updateMany({ where: { taskId: id, status: "pending" }, data: { status: "not_selected" } });
+      await tx.taskHold.deleteMany({ where: { taskId: id, id: { notIn: chosen } } });
+      for (const m of direct) await tx.taskHold.create({ data: { id: m.memberId, taskId: id } });
+      const assignedTo = people.map((p) => p.memberId);
+      await audit(tx, {
+        actor, action: "update", objectType: "task", objectId: id,
+        changes: [...diffChanges(task, { ...task, ...after }, ["status", "slots"]), { field: "assignedTo", from: null, to: assignedTo }],
+      });
+      return ok();
+    });
+  } catch (error) {
+    // Someone picked directly claimed another task at the same moment.
+    if ((error as { code?: string }).code === "P2002") return fail("ranking_changed");
+    throw error;
+  }
 }

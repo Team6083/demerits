@@ -15,11 +15,19 @@ export type ActionErrorCode =
   | "managed_by_sync"
   /** Someone has as many reports waiting for review as they may (REPORTS_WAITING_MAX). */
   | "too_many_reports"
+  /** Someone may not claim a task; `reason` says why (ClaimBlock). */
+  | "claim_refused"
+  /** The people to assign are not the ones the officer was shown. */
+  | "ranking_changed"
+  /** The task's due time has passed, so nobody can be assigned to it any more. */
+  | "task_overdue"
+  /** A penalty made by a task: changed from the task's page only. */
+  | "managed_by_task"
   | "internal_error";
 
 export type Blocker = { objectType: string; count: number };
 
-export type ActionFailure = { ok: false; code: ActionErrorCode; fields?: FieldError[]; blockers?: Blocker[] };
+export type ActionFailure = { ok: false; code: ActionErrorCode; fields?: FieldError[]; blockers?: Blocker[]; reason?: string };
 export type ActionResult<T = undefined> = { ok: true; data: T } | ActionFailure;
 
 export function ok(): ActionResult;

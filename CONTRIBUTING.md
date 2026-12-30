@@ -17,8 +17,8 @@ npm run build:jobs
 - Keep pull requests to one change, and describe what changes for people using the app.
 - Add or update tests for logic outside React components (`src/lib`, `scripts`); they run with Vitest.
 - Tests that need MongoDB (`*.db.test.ts`: transactions, two requests at once) are skipped unless `TEST_DATABASE_URL`
-  points at a replica set. Run them after changing `src/lib/data`; they delete everything in that database, so its name
-  must end in `_test`: `TEST_DATABASE_URL="mongodb://127.0.0.1:27017/demerits_test?replicaSet=rs0&directConnection=true" npm test`
+  points at a replica set. Run them after changing `src/lib/data`; they delete everything in that database (and in
+  the ones named after it, one per test worker), so its name must end in `_test`: `TEST_DATABASE_URL="mongodb://127.0.0.1:27017/demerits_test?replicaSet=rs0&directConnection=true" npm test`
 - Text people see goes in both `messages/en.json` and `messages/zh-TW.json`; a test checks that the two have the
   same keys.
 - A new setting goes through `src/lib/config.ts` (checked at startup) and is documented in

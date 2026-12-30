@@ -364,3 +364,18 @@ export function parseReasonInput(input: Input): Result<{ reason: string }> {
   const c = new Checker(input, ["reason"]);
   return c.result({ reason: c.text("reason", { required: true, max: NOTE_MAX }) });
 }
+
+export type AssignInput = {
+  /** The claimants the officer was shown as chosen, in order. */
+  selected: string[];
+  /** Members picked for the places left. */
+  direct: string[];
+  /** Go ahead with fewer people than the task asked for. */
+  fewerSlots: boolean;
+};
+
+export function parseAssignInput(input: Input): Result<AssignInput> {
+  const c = new Checker(input, ["selected", "direct", "fewerSlots"]);
+  const list = (field: string) => (Array.isArray(input[field]) && input[field].length === 0 ? [] : c.idList(field, SLOTS_MAX));
+  return c.result({ selected: list("selected"), direct: list("direct"), fewerSlots: c.bool("fewerSlots") });
+}

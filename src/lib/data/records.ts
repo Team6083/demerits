@@ -15,7 +15,7 @@ import { transact } from "./transaction";
 
 const MEMBER_FIELDS = ["name", "position", "group", "teams", "note", "active", "email"] as const;
 const VIOLATION_FIELDS = ["occurredAt", "memberId", "reason", "points", "category", "note"] as const;
-const PENALTY_FIELDS = ["scheduledOn", "memberId", "supervisorId", "task", "points", "category", "completed", "note"] as const;
+export const PENALTY_FIELDS = ["scheduledOn", "memberId", "supervisorId", "task", "points", "category", "completed", "note"] as const;
 const SEASON_FIELDS = ["name", "startsOn"] as const;
 export const LINK_FIELDS = ["memberId", "accountName", "email"] as const;
 const SETTINGS_FIELDS = ["warnPoints", "alertPoints", "dueSoonDays", ...Object.keys(TASK_RULE_RANGES)] as (keyof SettingsInput)[];
@@ -207,16 +207,19 @@ export async function deleteMember(id: string, version: number, actor: string): 
   // Keycloak would add them again at their next sign-in: take them out of the team's group instead.
   if (before.synced) return fail("managed_by_sync");
 
-  const [violations, penalties, supervised, reports] = await Promise.all([
+  const [violations, penalties, supervised, reports, claims, direct] = await Promise.all([
     prisma.violation.count({ where: { memberId: id } }),
     prisma.penalty.count({ where: { memberId: id } }),
     prisma.penalty.count({ where: { supervisorId: id } }),
     prisma.taskReport.count({ where: { reporterMemberId: id } }),
+    prisma.taskClaim.count({ where: { memberId: id } }),
+    prisma.taskAssignment.count({ where: { memberId: id, source: "direct" } }),
   ]);
   const blockers = [
     { objectType: "violation", count: violations },
     { objectType: "penalty", count: penalties + supervised },
     { objectType: "report", count: reports },
+    { objectType: "claim", count: claims + direct },
   ].filter((b) => b.count > 0);
   if (blockers.length > 0) return fail("blocked_by_dependency", { blockers });
 
@@ -329,6 +332,7 @@ export async function createPenalty(input: PenaltyInput, actor: string): Promise
 
 export async function updatePenalty(id: string, version: number, input: PenaltyInput, actor: string): Promise<ActionResult> {
   const before = await prisma.penalty.findUnique({ where: { id } });
+  if (before?.taskId) return fail("managed_by_task");
   const fields = [
     ...await checkMembers(
       [input.memberId, input.supervisorId],
@@ -349,6 +353,7 @@ export async function updatePenalty(id: string, version: number, input: PenaltyI
 /** Marks a penalty done or not done, keeping every other field. */
 export async function setPenaltyCompleted(id: string, version: number, completed: boolean, actor: string): Promise<ActionResult> {
   const before = await prisma.penalty.findUnique({ where: { id } });
+  if (before?.taskId) return fail("managed_by_task");
   return updateVersioned("penalty", before, version, { ...before, completed }, ["completed"], actor, (tx) =>
     tx.penalty.updateMany({ where: { id, version }, data: { completed, version: { increment: 1 } } }));
 }
@@ -356,6 +361,7 @@ export async function setPenaltyCompleted(id: string, version: number, completed
 export async function deletePenalty(id: string, version: number, actor: string): Promise<ActionResult> {
   const before = await prisma.penalty.findUnique({ where: { id } });
   if (!before) return fail("not_found");
+  if (before.taskId) return fail("managed_by_task");
   if (before.version !== version) return fail("version_conflict");
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.penalty.deleteMany({ where: { id, version } });
