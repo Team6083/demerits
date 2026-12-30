@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 
 import { type ActionResult, fail } from "@/lib/action-result";
+import { isPointCategory } from "@/lib/categories";
 import { getTimeZone } from "@/lib/config";
 import * as records from "@/lib/data/records";
 import { logger } from "@/lib/logger";
@@ -136,6 +137,15 @@ export async function createChoiceAction(input: Input) {
     const parsed = parseChoiceInput(input);
     if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
     return records.createChoice(parsed.value.kind, parsed.value.label, actor);
+  }, { adminOnly: true });
+}
+
+/** Sets the kind of points a violation reason adds from now on. */
+export async function setChoiceCategoryAction(id: string, category: string) {
+  return adminAction("setChoiceCategory", async (actor) => {
+    if (!isId(id)) return fail("not_found");
+    if (!isPointCategory(category)) return fail("invalid_request", { fields: [{ field: "category", code: "invalid" }] });
+    return records.setChoiceCategory(id, category, actor);
   }, { adminOnly: true });
 }
 

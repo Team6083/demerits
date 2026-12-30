@@ -49,25 +49,37 @@ describe("parseMemberInput", () => {
   });
 });
 
+describe("point category", () => {
+  it("must be general or safety", () => {
+    const category = (value: unknown) => {
+      const result = parseViolationInput({ occurredAt: "2026-09-02T17:07", memberId: ID, reason: "Late", points: 1, category: value }, TZ);
+      return result.ok ? result.value.category : result.fields;
+    };
+    expect(category("safety")).toBe("safety");
+    expect(category(undefined)).toEqual([{ field: "category", code: "required" }]);
+    expect(category("other")).toEqual([{ field: "category", code: "invalid" }]);
+  });
+});
+
 describe("parseViolationInput", () => {
   it("reads the time in the team's zone", () => {
-    const result = parseViolationInput({ occurredAt: "2026-09-02T17:07", memberId: ID, reason: "Late", points: "2" }, TZ);
+    const result = parseViolationInput({ occurredAt: "2026-09-02T17:07", memberId: ID, reason: "Late", points: "2", category: "general" }, TZ);
     expect(result).toEqual({
       ok: true,
-      value: { occurredAt: new Date("2026-09-02T09:07:00Z"), memberId: ID, reason: "Late", points: 2, note: null },
+      value: { occurredAt: new Date("2026-09-02T09:07:00Z"), memberId: ID, reason: "Late", points: 2, category: "general", note: null },
     });
   });
 
   it.each([[0, "out_of_range"], [101, "out_of_range"], [1.5, "invalid"], ["abc", "invalid"], ["", "required"]])(
     "rejects %j points",
     (points, code) => {
-      const result = parseViolationInput({ occurredAt: "2026-09-02", memberId: ID, reason: "Late", points }, TZ);
+      const result = parseViolationInput({ occurredAt: "2026-09-02", memberId: ID, reason: "Late", points, category: "general" }, TZ);
       expect(!result.ok && result.fields).toEqual([{ field: "points", code }]);
     },
   );
 
   it("rejects malformed ids and dates", () => {
-    const result = parseViolationInput({ occurredAt: "2026-02-30", memberId: "nope", reason: "Late", points: 1 }, TZ);
+    const result = parseViolationInput({ occurredAt: "2026-02-30", memberId: "nope", reason: "Late", points: 1, category: "general" }, TZ);
     expect(!result.ok && result.fields).toEqual([
       { field: "occurredAt", code: "invalid" },
       { field: "memberId", code: "invalid" },
@@ -77,12 +89,12 @@ describe("parseViolationInput", () => {
 
 describe("parsePenaltyInput", () => {
   it("allows no supervisor and reads completed as a boolean", () => {
-    const result = parsePenaltyInput({ scheduledOn: "2026-11-05", memberId: ID, task: "Sweep", points: 1, completed: true }, TZ);
+    const result = parsePenaltyInput({ scheduledOn: "2026-11-05", memberId: ID, task: "Sweep", points: 1, category: "general", completed: true }, TZ);
     expect(result).toMatchObject({ ok: true, value: { supervisorId: null, completed: true } });
   });
 
   it("rejects a non-boolean completed", () => {
-    const result = parsePenaltyInput({ scheduledOn: "2026-11-05", memberId: ID, task: "Sweep", points: 1, completed: "yes" }, TZ);
+    const result = parsePenaltyInput({ scheduledOn: "2026-11-05", memberId: ID, task: "Sweep", points: 1, category: "general", completed: "yes" }, TZ);
     expect(!result.ok && result.fields).toEqual([{ field: "completed", code: "invalid" }]);
   });
 });
@@ -96,7 +108,7 @@ describe("parseChoiceInput", () => {
 
 describe("parseNewViolationsInput", () => {
   const id = (n: number) => n.toString(16).padStart(24, "0");
-  const base = { occurredAt: "2026-11-29T19:00", reason: "Late", points: "1" };
+  const base = { occurredAt: "2026-11-29T19:00", reason: "Late", points: "1", category: "general" };
 
   it("accepts several members at once", () => {
     const result = parseNewViolationsInput({ ...base, memberIds: [id(1), id(2), id(3)] }, TZ);

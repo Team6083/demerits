@@ -2,6 +2,7 @@
 // (required, invalid, too_long, too_many, out_of_range, duplicate, surrounding_whitespace, unknown_field).
 
 import type { FieldError } from "./action-result";
+import { isPointCategory, type PointCategory } from "./categories";
 import type { ReminderSettings } from "./reminders";
 import { parseLocalDateTime } from "./zoned-time";
 
@@ -132,6 +133,13 @@ class Checker {
     return n;
   }
 
+  category(field: string): PointCategory {
+    const value = this.input[field];
+    if (isPointCategory(value)) return value;
+    this.error(field, value === undefined || value === null || value === "" ? "required" : "invalid");
+    return "general";
+  }
+
   bool(field: string): boolean {
     const value = this.input[field];
     if (value === undefined) return false;
@@ -190,15 +198,23 @@ export function parseMemberInput(input: Input): Result<MemberInput> {
   });
 }
 
-export type ViolationInput = { occurredAt: Date; memberId: string; reason: string; points: number; note: string | null };
+export type ViolationInput = {
+  occurredAt: Date;
+  memberId: string;
+  reason: string;
+  points: number;
+  category: PointCategory;
+  note: string | null;
+};
 
 export function parseViolationInput(input: Input, timeZone: string): Result<ViolationInput> {
-  const c = new Checker(input, ["occurredAt", "memberId", "reason", "points", "note"]);
+  const c = new Checker(input, ["occurredAt", "memberId", "reason", "points", "category", "note"]);
   return c.result({
     occurredAt: c.instant("occurredAt", timeZone),
     memberId: c.id("memberId", { required: true }),
     reason: c.text("reason", { required: true, max: LABEL_MAX }),
     points: c.points("points"),
+    category: c.category("category"),
     note: c.text("note", { max: NOTE_MAX }),
   });
 }
@@ -207,12 +223,13 @@ export type NewViolationsInput = Omit<ViolationInput, "memberId"> & { memberIds:
 
 /** Adding violations: the same date, reason and points for one or more members, one record each. */
 export function parseNewViolationsInput(input: Input, timeZone: string): Result<NewViolationsInput> {
-  const c = new Checker(input, ["occurredAt", "memberIds", "reason", "points", "note"]);
+  const c = new Checker(input, ["occurredAt", "memberIds", "reason", "points", "category", "note"]);
   return c.result({
     occurredAt: c.instant("occurredAt", timeZone),
     memberIds: c.idList("memberIds", MEMBERS_PER_BATCH),
     reason: c.text("reason", { required: true, max: LABEL_MAX }),
     points: c.points("points"),
+    category: c.category("category"),
     note: c.text("note", { max: NOTE_MAX }),
   });
 }
@@ -223,18 +240,20 @@ export type PenaltyInput = {
   supervisorId: string | null;
   task: string;
   points: number;
+  category: PointCategory;
   completed: boolean;
   note: string | null;
 };
 
 export function parsePenaltyInput(input: Input, timeZone: string): Result<PenaltyInput> {
-  const c = new Checker(input, ["scheduledOn", "memberId", "supervisorId", "task", "points", "completed", "note"]);
+  const c = new Checker(input, ["scheduledOn", "memberId", "supervisorId", "task", "points", "category", "completed", "note"]);
   return c.result({
     scheduledOn: c.instant("scheduledOn", timeZone),
     memberId: c.id("memberId", { required: true }),
     supervisorId: c.id("supervisorId", {}),
     task: c.text("task", { required: true, max: LABEL_MAX }),
     points: c.points("points"),
+    category: c.category("category"),
     completed: c.bool("completed"),
     note: c.text("note", { max: NOTE_MAX }),
   });

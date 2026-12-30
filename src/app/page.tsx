@@ -33,6 +33,7 @@ export default async function OverviewPage() {
         link={link}
         showUnlinked={!viewer.canEdit}
         points={mine && data.isCurrentSeason ? mine.outstandingPoints : null}
+        safetyPoints={mine && data.isCurrentSeason ? mine.safety.outstandingPoints : 0}
         settings={data.settings}
         penalties={myId ? await loadPenaltyReminders(myId) : []}
         newViolations={data.violations.filter(isMyNew).length}
@@ -40,7 +41,7 @@ export default async function OverviewPage() {
         admin={admin}
       />
       <SummaryPanel rows={data.summary} settings={data.settings}
-        schedule={viewer.canEdit ? { members: data.members, tasks: data.tasks, timeZone: data.timeZone } : undefined} />
+        schedule={viewer.canEdit ? { members: data.members, tasks: data.tasks, timeZone: data.timeZone, owed: data.owed } : undefined} />
     </Stack>
   );
 }

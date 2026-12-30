@@ -10,6 +10,7 @@ import {
 } from "@/app/actions";
 import { CheckboxField, formText, NoteField, SelectField, TextField } from "@/components/common/fields";
 import FormDialog from "@/components/common/FormDialog";
+import { POINT_CATEGORIES, type PointCategory, toPointCategory } from "@/lib/categories";
 import type { ChoiceDTO, MemberDTO, PenaltyDTO, ViolationDTO } from "@/lib/data/dto";
 import { toLocalDate, toLocalDateTime } from "@/lib/zoned-time";
 import MemberPicker from "./MemberPicker";
@@ -30,6 +31,14 @@ function choiceOptions(choices: ChoiceDTO[], keep?: string) {
   return labels.map((label) => ({ value: label, label }));
 }
 
+function useCategoryOptions() {
+  const t = useTranslations("Categories");
+  return POINT_CATEGORIES.map((value) => ({ value, label: t(value) }));
+}
+
+/** Points still outstanding by category, for the members whose points the page knows. */
+export type Owed = Record<string, Record<PointCategory, number>>;
+
 export function ViolationDialog(props: Open & {
   violation?: ViolationDTO;
   members: MemberDTO[];
@@ -42,12 +51,16 @@ export function ViolationDialog(props: Open & {
   const tc = useTranslations("Common");
   // Adding: one or more members at once. Editing: the record's one member.
   const [memberIds, setMemberIds] = useState<string[]>(defaultMemberId ? [defaultMemberId] : []);
+  // Follows the reason picked; it can still be changed for this record.
+  const [category, setCategory] = useState<PointCategory>(violation?.category ?? "general");
+  const categories = useCategoryOptions();
 
   const submit = (form: FormData) => {
     const shared = {
       occurredAt: formText(form, "occurredAt"),
       reason: formText(form, "reason"),
       points: formText(form, "points"),
+      category: formText(form, "category"),
       note: formText(form, "note"),
     };
     return violation
@@ -75,7 +88,10 @@ export function ViolationDialog(props: Open & {
           : <MemberPicker name="memberIds" label={t("fields.members")} members={members} selected={memberIds} onChange={setMemberIds}
             error={fieldError("memberIds")} />}
         <SelectField name="reason" required label={t("fields.reason")} error={fieldError("reason")} placeholder={tc("choose")}
-          options={choiceOptions(reasons, violation?.reason)} defaultValue={violation?.reason} />
+          options={choiceOptions(reasons, violation?.reason)} defaultValue={violation?.reason}
+          onChange={(label) => setCategory(reasons.find((r) => r.label === label)?.category ?? "general")} />
+        <SelectField key={category} name="category" required label={t("fields.category")} error={fieldError("category")}
+          options={categories} defaultValue={category} helper={t("categoryHelp")} />
         <NoteField name="note" label={tc("note")} error={fieldError("note")} defaultValue={violation?.note} />
       </>}
     />
@@ -88,11 +104,19 @@ export function PenaltyDialog(props: Open & {
   tasks: ChoiceDTO[];
   timeZone: string;
   defaultMemberId?: string;
-  defaultPoints?: number;
+  /** Fills in the points when adding: everything the member still owes in the chosen category. */
+  owed?: Owed;
 }) {
-  const { penalty, members, tasks, timeZone, defaultMemberId, defaultPoints, ...open } = props;
+  const { penalty, members, tasks, timeZone, defaultMemberId, owed = {}, ...open } = props;
   const t = useTranslations("Penalties");
   const tc = useTranslations("Common");
+  const categories = useCategoryOptions();
+  const [memberId, setMemberId] = useState(penalty?.memberId ?? defaultMemberId ?? "");
+  const [category, setCategory] = useState<PointCategory>(() => {
+    const points = defaultMemberId ? owed[defaultMemberId] : undefined;
+    return penalty?.category ?? (points && points.general <= 0 && points.safety > 0 ? "safety" : "general");
+  });
+  const outstanding = penalty ? undefined : owed[memberId]?.[category];
 
   const submit = (form: FormData) => {
     const input = {
@@ -101,6 +125,7 @@ export function PenaltyDialog(props: Open & {
       supervisorId: formText(form, "supervisorId"),
       task: formText(form, "task"),
       points: formText(form, "points"),
+      category: formText(form, "category"),
       completed: form.get("completed") === "true",
       note: formText(form, "note"),
     };
@@ -117,11 +142,16 @@ export function PenaltyDialog(props: Open & {
         <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4}>
           <TextField name="scheduledOn" type="date" required label={t("fields.scheduledOn")} error={fieldError("scheduledOn")}
             defaultValue={toLocalDate(penalty ? new Date(penalty.scheduledOn) : new Date(), timeZone)} />
-          <TextField name="points" type="number" inputMode="numeric" required label={t("fields.points")} error={fieldError("points")}
-            defaultValue={String(penalty?.points ?? defaultPoints ?? 1)} helper={t("pointsHelp")} />
+          {/* A new key fills in the points again for the member and category now chosen. */}
+          <TextField key={`${memberId}:${category}`} name="points" type="number" inputMode="numeric" required label={t("fields.points")}
+            error={fieldError("points")} defaultValue={String(penalty?.points ?? Math.max(outstanding ?? 1, 1))}
+            helper={outstanding === undefined ? t("pointsHelp") : t("pointsOwed", { points: Math.max(outstanding, 0) })} />
         </SimpleGrid>
         <SelectField name="memberId" required label={t("fields.member")} error={fieldError("memberId")} placeholder={tc("choose")}
-          options={memberOptions(members, penalty?.memberId)} defaultValue={penalty?.memberId ?? defaultMemberId} />
+          options={memberOptions(members, penalty?.memberId)} defaultValue={memberId} onChange={setMemberId} />
+        <SelectField name="category" required label={t("fields.category")} error={fieldError("category")} options={categories}
+          defaultValue={category} onChange={(value) => setCategory(toPointCategory(value))}
+          helper={category === "safety" ? t("safetyHelp") : undefined} />
         <SelectField name="task" required label={t("fields.task")} error={fieldError("task")} placeholder={tc("choose")}
           options={choiceOptions(tasks, penalty?.task)} defaultValue={penalty?.task} />
         <SelectField name="supervisorId" label={t("fields.supervisor")} error={fieldError("supervisorId")} placeholder={tc("none")}

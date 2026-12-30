@@ -27,7 +27,7 @@ export default async function PenaltiesPage({ searchParams }: { searchParams: Pr
       <TitleBar title={t("title")} description={t("description")} end={<SeasonPicker seasons={data.seasons} selectedId={data.season?.id ?? null} />} />
       <SeasonNotice season={data.season} isCurrent={data.isCurrentSeason} />
       <PenaltiesPanel rows={data.penalties} members={data.members} tasks={data.tasks} timeZone={data.timeZone} isAdmin={viewer.canEdit}
-        newIds={data.newIds} due={data.due} initialStatus={initialStatus} />
+        newIds={data.newIds} due={data.due} initialStatus={initialStatus} owed={data.owed} />
     </Stack>
   );
 }

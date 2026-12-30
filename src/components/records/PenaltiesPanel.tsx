@@ -12,10 +12,12 @@ import { deletePenaltyAction, setPenaltyCompletedAction } from "@/app/actions";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { useRunAction } from "@/components/common/feedback";
 import { matchesSearch, useDates } from "@/components/common/format";
+import { POINT_CATEGORIES } from "@/lib/categories";
 import type { ChoiceDTO, MemberDTO, PenaltyDTO } from "@/lib/data/dto";
 import { type DueInfo, workOrder } from "@/lib/reminders";
 import { toLocalDate } from "@/lib/zoned-time";
-import { PenaltyDialog } from "./dialogs";
+import CategoryBadge from "./CategoryBadge";
+import { type Owed, PenaltyDialog } from "./dialogs";
 
 export type PenaltyStatus = "" | "scheduled" | "completed" | "overdue" | "upcoming";
 type Status = PenaltyStatus;
@@ -44,10 +46,13 @@ export default function PenaltiesPanel(props: {
   /** Where each penalty stands today, by id. */
   due?: Record<string, DueInfo>;
   initialStatus?: PenaltyStatus;
+  /** What members still owe, to fill in a new penalty's points. */
+  owed?: Owed;
 }) {
-  const { rows, members, tasks, timeZone, isAdmin, fixedMemberId, newIds = [], due = {}, initialStatus = "" } = props;
+  const { rows, members, tasks, timeZone, isAdmin, fixedMemberId, newIds = [], due = {}, initialStatus = "", owed } = props;
   const t = useTranslations("Penalties");
   const tc = useTranslations("Common");
+  const tcat = useTranslations("Categories");
   const dates = useDates();
   const run = useRunAction();
 
@@ -57,6 +62,7 @@ export default function PenaltiesPanel(props: {
   const [search, setSearch] = useState("");
   const [memberId, setMemberId] = useState("");
   const [task, setTask] = useState("");
+  const [category, setCategory] = useState("");
   const [status, setStatus] = useState<Status>(initialStatus);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -75,11 +81,12 @@ export default function PenaltiesPanel(props: {
     return matchesSearch(search, nameOf(row.memberId), nameOf(row.supervisorId), row.task, row.note, String(row.number))
       && (!memberId || row.memberId === memberId)
       && (!task || row.task === task)
+      && (!category || row.category === category)
       && matchesStatus(status, row, due[row.id])
       && (!from || day >= from)
       && (!to || day <= to);
   });
-  const activeCount = [memberId, task, status, from, to].filter(Boolean).length;
+  const activeCount = [memberId, task, category, status, from, to].filter(Boolean).length;
 
   const columns: DataColumn<PenaltyDTO>[] = [
     { key: "number", header: t("fields.number"), cell: (r) => r.number, sortValue: (r) => r.number, numeric: true, width: "5rem", priority: "secondary" },
@@ -96,7 +103,7 @@ export default function PenaltiesPanel(props: {
       cell: (r: PenaltyDTO) => <Link asChild><NextLink href={`/members/${r.memberId}`}>{nameOf(r.memberId)}</NextLink></Link>,
       sortValue: (r: PenaltyDTO) => nameOf(r.memberId),
     }]),
-    { key: "task", header: t("fields.task"), cell: (r) => r.task, sortValue: (r) => r.task, priority: fixedMemberId ? "primary" : undefined },
+    { key: "task", header: t("fields.task"), cell: (r) => <HStack gap={2}>{r.task}<CategoryBadge category={r.category} /></HStack>, sortValue: (r) => r.task, priority: fixedMemberId ? "primary" : undefined },
     { key: "points", header: t("fields.points"), cell: (r) => r.points, sortValue: (r) => r.points, numeric: true },
     {
       key: "status",
@@ -113,7 +120,7 @@ export default function PenaltiesPanel(props: {
       <FilterBar
         search={{ value: search, onChange: (v) => { setSearch(v); setPage(1); }, placeholder: t("searchPlaceholder") }}
         activeCount={activeCount}
-        onClear={() => { setMemberId(""); setTask(""); setStatus(""); setFrom(""); setTo(""); setPage(1); }}
+        onClear={() => { setMemberId(""); setTask(""); setCategory(""); setStatus(""); setFrom(""); setTo(""); setPage(1); }}
         actions={isAdmin && <Button size="sm" onClick={() => setEditing("new")}><LuPlus />{t("add")}</Button>}
       >
         <Stack gap={3} minW="16rem">
@@ -148,6 +155,16 @@ export default function PenaltiesPanel(props: {
               <NativeSelect.Field value={task} onChange={(e) => { setTask(e.target.value); setPage(1); }}>
                 <option value="">{tc("all")}</option>
                 {tasksInUse.map((v) => <option key={v} value={v}>{v}</option>)}
+              </NativeSelect.Field>
+              <NativeSelect.Indicator />
+            </NativeSelect.Root>
+          </Field.Root>
+          <Field.Root>
+            <Field.Label>{t("fields.category")}</Field.Label>
+            <NativeSelect.Root size="sm">
+              <NativeSelect.Field value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
+                <option value="">{tc("all")}</option>
+                {POINT_CATEGORIES.map((c) => <option key={c} value={c}>{tcat(c)}</option>)}
               </NativeSelect.Field>
               <NativeSelect.Indicator />
             </NativeSelect.Root>
@@ -202,6 +219,7 @@ export default function PenaltiesPanel(props: {
           tasks={tasks}
           timeZone={timeZone}
           defaultMemberId={fixedMemberId}
+          owed={owed}
         />
       )}
       {isAdmin && deleting && (

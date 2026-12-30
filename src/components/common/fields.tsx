@@ -35,12 +35,17 @@ export function NoteField(props: Base & { defaultValue?: string | null }) {
   );
 }
 
-export function SelectField(props: Base & { defaultValue?: string | null; placeholder?: string; options: { value: string; label: string }[] }) {
-  const { name, defaultValue, placeholder, options, ...rest } = props;
+export function SelectField(props: Base & {
+  defaultValue?: string | null;
+  placeholder?: string;
+  options: { value: string; label: string }[];
+  onChange?: (value: string) => void;
+}) {
+  const { name, defaultValue, placeholder, options, onChange, ...rest } = props;
   return (
     <Wrap {...rest}>
       <NativeSelect.Root>
-        <NativeSelect.Field name={name} defaultValue={defaultValue ?? ""}>
+        <NativeSelect.Field name={name} defaultValue={defaultValue ?? ""} onChange={(e) => onChange?.(e.target.value)}>
           {placeholder !== undefined && <option value="">{placeholder}</option>}
           {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </NativeSelect.Field>

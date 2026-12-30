@@ -54,6 +54,7 @@ export async function loadRecords(memberId?: string) {
   ]);
 
   const memberDTOs = members.map(toMemberDTO);
+  const summary = summarize(memberDTOs, violations, penalties.filter((p) => !memberId || p.memberId === memberId));
   return {
     timeZone: getTimeZone(),
     seasons: season.seasons,
@@ -64,7 +65,13 @@ export async function loadRecords(memberId?: string) {
     penalties: penalties.map(toPenaltyDTO),
     reasons: choices.violationReasons.map(toChoiceDTO),
     tasks: choices.penaltyTasks.map(toChoiceDTO),
-    summary: summarize(memberDTOs, violations, penalties.filter((p) => !memberId || p.memberId === memberId)),
+    summary,
+    /**
+     * What each member still owes by category, for filling in a new penalty. Only for the current season, which new
+     * penalties count in, and only for the members whose records were loaded.
+     */
+    owed: season.isCurrent ? Object.fromEntries(summary.filter((s) => !memberId || s.id === memberId)
+      .map((s) => [s.id, { general: s.general.outstandingPoints, safety: s.safety.outstandingPoints }])) : {},
     settings,
     /** Ids of the records shown that were added in the last RECENT_DAYS days. */
     newIds: [...violations, ...penalties].map((r) => r.id).filter((id) => recent.has(id)),

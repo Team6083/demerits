@@ -6,7 +6,7 @@
 //
 // Safe to run again: existing indexes with the same definition are left as they are, and fields already there are
 // not touched. Run it once per database before first use, and for every release before the new version starts: the
-// new version cannot read members without the fields filled in here, and the old one ignores them.
+// new version cannot read records without the fields filled in here, and the old one ignores them.
 
 import { INDEXES } from "./db-indexes";
 import { PrismaClient } from "../src/generated/prisma";
@@ -32,6 +32,14 @@ async function main() {
         { q: { synced: { $exists: false } }, u: { $set: { synced: false } }, multi: true },
       ],
     });
+    // Records and choices written before points had a category all become general, so no total changes.
+    // A violation that was about safety is changed by hand afterwards.
+    for (const collection of ["Violation", "Penalty", "Choice"]) {
+      await prisma.$runCommandRaw({
+        update: collection,
+        updates: [{ q: { category: { $exists: false } }, u: { $set: { category: "general" } }, multi: true }],
+      });
+    }
     console.log("Fields are filled in.");
   } finally {
     await prisma.$disconnect();

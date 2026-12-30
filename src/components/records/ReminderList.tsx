@@ -20,13 +20,15 @@ const STATUS = { overdue: "error", today: "warning", soon: "info" } as const;
  */
 export default function ReminderList(props: {
   points: number | null;
+  /** How many of them are safety points. */
+  safetyPoints: number;
   settings: ReminderSettings;
   penalties: PenaltyReminder[];
   newViolations: number;
   newPenalties: number;
   header?: ReactNode;
 }) {
-  const { points, settings, penalties, newViolations, newPenalties } = props;
+  const { points, safetyPoints, settings, penalties, newViolations, newPenalties } = props;
   const t = useTranslations("Reminders");
   const dates = useDates();
 
@@ -46,6 +48,7 @@ export default function ReminderList(props: {
       text: t("warnDescription", { threshold: settings.warnPoints, remaining: next.remaining, next: next.at }),
     });
   }
+  if (safetyPoints > 0) rows.push({ key: "safety", status: "warning", text: t("safety", { points: safetyPoints }) });
   for (const { penalty, due } of penalties) {
     const state = due.state as keyof typeof STATUS;
     if (!(state in STATUS)) continue;

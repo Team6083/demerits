@@ -29,6 +29,7 @@ export default function AuditPanel(props: {
   const { entries, total, page, pageSize, objectType, memberNames } = props;
   const t = useTranslations("Audit");
   const tc = useTranslations("Common");
+  const tcat = useTranslations("Categories");
   const dates = useDates();
   const router = useRouter();
   const pathname = usePathname();
@@ -50,6 +51,7 @@ export default function AuditPanel(props: {
     if (DATE_FIELDS.has(field)) return dates.date(String(raw));
     if (Array.isArray(raw)) return raw.length > 0 ? raw.join(tc("listJoin")) : t("empty");
     if (field === "kind" && t.has(`kinds.${String(raw)}`)) return t(`kinds.${String(raw)}`);
+    if (field === "category" && tcat.has(String(raw))) return tcat(String(raw));
     return String(raw);
   };
   const label = (field: string) => (t.has(`fields.${field}`) ? t(`fields.${field}`) : field);
