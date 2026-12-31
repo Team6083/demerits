@@ -4,6 +4,7 @@
 import type { FieldError } from "./action-result";
 import { isPointCategory, type PointCategory } from "./categories";
 import type { ReminderSettings } from "./reminders";
+import type { TaskRules } from "./tasks";
 import { parseLocalDateTime } from "./zoned-time";
 
 export const NAME_MAX = 50;
@@ -15,6 +16,10 @@ export const POINTS_MAX = 100;
 export const MEMBERS_PER_BATCH = 100;
 /** Most days ahead a penalty can count as coming up. */
 export const DUE_SOON_MAX = 30;
+
+export const URL_MAX = 500;
+/** Most people one task can take. */
+export const SLOTS_MAX = 20;
 
 const ID = /^[0-9a-f]{24}$/;
 const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -77,6 +82,15 @@ class Checker {
       return null;
     }
     return value.toLowerCase();
+  }
+
+  /** A link the app only shows, never fetches. https only, and no user name or password in it. */
+  link(field: string): string | null {
+    const value = this.text(field, { max: URL_MAX });
+    if (value === null || value.trim() !== value || value.length > URL_MAX) return value;
+    const url = URL.parse(value);
+    if (url?.protocol !== "https:" || url.username || url.password) this.error(field, "invalid_link");
+    return value;
   }
 
   id(field: string, opts: { required: true }): string;
@@ -279,18 +293,74 @@ export function parseSeasonInput(input: Input, timeZone: string): Result<SeasonI
   });
 }
 
-export type SettingsInput = ReminderSettings;
+export type SettingsInput = ReminderSettings & TaskRules;
 
-/** Reminder settings: the alert threshold must be above the warning one. */
+/** The allowed range of each rule of tasks. */
+export const TASK_RULE_RANGES: Record<keyof TaskRules, [min: number, max: number]> = {
+  minutesPerPoint: [1, 240],
+  maxTaskPoints: [1, 20],
+  shortTaskDays: [0, 30],
+  shortClaimHours: [1, 168],
+  claimHours: [1, 168],
+  reviewHours: [1, 168],
+  sameDayReviewDays: [0, 30],
+};
+const TASK_RULE_FIELDS = Object.keys(TASK_RULE_RANGES) as (keyof TaskRules)[];
+
+/** The settings: the alert threshold must be above the warning one. */
 export function parseSettingsInput(input: Input): Result<SettingsInput> {
-  const c = new Checker(input, ["warnPoints", "alertPoints", "dueSoonDays"]);
+  const c = new Checker(input, ["warnPoints", "alertPoints", "dueSoonDays", ...TASK_RULE_FIELDS]);
   const value = {
     warnPoints: c.int("warnPoints", 1, POINTS_MAX),
     alertPoints: c.int("alertPoints", 1, POINTS_MAX),
     dueSoonDays: c.int("dueSoonDays", 0, DUE_SOON_MAX),
+    ...Object.fromEntries(TASK_RULE_FIELDS.map((field) => [field, c.int(field, ...TASK_RULE_RANGES[field])])) as TaskRules,
   };
   if (!c.fields.some((f) => f.field === "warnPoints" || f.field === "alertPoints") && value.alertPoints <= value.warnPoints) {
     c.fields.push({ field: "alertPoints", code: "out_of_range" });
   }
   return c.result(value);
+}
+
+export type ReportInput = { title: string; description: string | null; photoUrl: string | null; desiredBy: Date };
+
+export function parseReportInput(input: Input, timeZone: string): Result<ReportInput> {
+  const c = new Checker(input, ["title", "description", "photoUrl", "desiredBy"]);
+  return c.result({
+    title: c.text("title", { required: true, max: LABEL_MAX }),
+    description: c.text("description", { max: NOTE_MAX }),
+    photoUrl: c.link("photoUrl"),
+    desiredBy: c.day("desiredBy", timeZone),
+  });
+}
+
+/** What can still change after a task is published: the rest would be unfair to those who already claimed it. */
+export type TaskTextInput = { description: string | null; standard: string };
+export type TaskInput = TaskTextInput & { title: string; points: number; slots: number; dueAt: Date };
+
+/** A task to publish. The most points it can clear is a setting, checked when it is saved. */
+export function parseTaskInput(input: Input, timeZone: string): Result<TaskInput> {
+  const c = new Checker(input, ["title", "description", "standard", "points", "slots", "dueAt"]);
+  return c.result({
+    title: c.text("title", { required: true, max: LABEL_MAX }),
+    description: c.text("description", { max: NOTE_MAX }),
+    standard: c.text("standard", { required: true, max: NOTE_MAX }),
+    points: c.points("points"),
+    slots: c.int("slots", 1, SLOTS_MAX),
+    dueAt: c.instant("dueAt", timeZone),
+  });
+}
+
+export function parseTaskTextInput(input: Input): Result<TaskTextInput> {
+  const c = new Checker(input, ["description", "standard"]);
+  return c.result({
+    description: c.text("description", { max: NOTE_MAX }),
+    standard: c.text("standard", { required: true, max: NOTE_MAX }),
+  });
+}
+
+/** Why something was declined, cancelled or sent back: always required, so the person it concerns can see it. */
+export function parseReasonInput(input: Input): Result<{ reason: string }> {
+  const c = new Checker(input, ["reason"]);
+  return c.result({ reason: c.text("reason", { required: true, max: NOTE_MAX }) });
 }

@@ -13,7 +13,10 @@
       "seasons": "賽季",
       "audit": "修改紀錄",
       "me": "我的點數",
-      "settings": "提醒設定"
+      "settings": "規則與提醒",
+      "tasks": "任務",
+      "reports": "回報",
+      "records": "紀錄"
     }
   },
   "AuthError": {
@@ -70,18 +73,20 @@
   "Errors": {
     "codes": {
       "unauthenticated": "登入已經過期，請重新整理頁面後再登入。",
-      "forbidden": "你沒有權限做這件事。記點、處罰和隊員由管理員和幹部管理；選項、賽季、提醒設定和帳號連結只有管理員可以改。",
+      "forbidden": "你沒有權限做這件事。記點、處罰、任務和隊員由管理員和幹部管理；選項、賽季、規則與提醒和帳號連結只有管理員可以改。",
       "missing_role": "你已經沒有這個系統的使用權限。",
       "invalid_request": "有些欄位的值不正確。",
       "not_found": "這筆紀錄已經不存在，請重新整理頁面。",
       "version_conflict": "這筆紀錄剛剛被其他人改過，請重新整理頁面後再試一次。",
       "internal_error": "發生錯誤，請稍後再試。",
-      "managed_by_sync": "這位隊員是依 Keycloak 群組自動加入的，下次登入又會被加回來。請到 Keycloak 把這位隊員移出隊伍群組，系統會自動改成「已離隊」。"
+      "managed_by_sync": "這位隊員是依 Keycloak 群組自動加入的，下次登入又會被加回來。請到 Keycloak 把這位隊員移出隊伍群組，系統會自動改成「已離隊」。",
+      "too_many_reports": "你已經有 10 筆回報在等審查，請等幹部處理完，或先撤回一筆。"
     },
     "blocked_by_dependency": "還有{list}記著這位隊員，所以不能刪除，請改成「已離隊」。",
     "blockers": {
       "violation": "{count} 筆違規紀錄",
-      "penalty": "{count} 筆處罰紀錄"
+      "penalty": "{count} 筆處罰紀錄",
+      "report": "{count} 筆任務回報"
     },
     "listSeparator": "和",
     "fields": {
@@ -95,7 +100,11 @@
       "unknown_field": "不接受這個欄位",
       "inactive": "這位隊員已離隊，請重新選擇",
       "too_many": "一次最多選 100 位",
-      "exceeds_outstanding": "超過這位隊員這一類還沒安排的點數，最多消到 0 點"
+      "exceeds_outstanding": "超過這位隊員這一類還沒安排的點數，最多消到 0 點",
+      "invalid_link": "請貼上 https:// 開頭的完整網址",
+      "in_the_past": "不能早於今天",
+      "before_claims_close": "太早了，必須晚於認領截止時間",
+      "outside_season": "必須在目前的賽季內"
     }
   },
   "Overview": {
@@ -326,7 +335,9 @@
       "choice": "選項",
       "season": "賽季",
       "link": "帳號連結",
-      "settings": "提醒設定"
+      "settings": "規則與提醒",
+      "report": "任務回報",
+      "task": "任務"
     },
     "subjects": {
       "violation": "{hasNumber, select, yes {第 {number} 號違規} other {一筆違規}}",
@@ -336,7 +347,9 @@
       "season": "{hasName, select, yes {{name} 賽季} other {一個賽季}}",
       "other": "其他資料",
       "link": "{hasName, select, yes {帳號「{name}」的連結} other {一個帳號連結}}",
-      "settings": "提醒設定"
+      "settings": "規則與提醒",
+      "report": "{hasNumber, select, yes {第 {number} 號回報} other {一筆回報}}",
+      "task": "{hasNumber, select, yes {第 {number} 號任務} other {一項任務}}"
     },
     "kinds": {
       "violation_reason": "違規原因",
@@ -368,9 +381,34 @@
       "email": "Email",
       "teams": "隊伍",
       "synced": "依 Keycloak 群組在隊",
-      "category": "分類"
+      "category": "分類",
+      "title": "標題",
+      "description": "說明",
+      "photoUrl": "照片連結",
+      "desiredBy": "希望完成日期",
+      "reviewBy": "審查期限",
+      "reporterName": "回報人",
+      "reporterMemberId": "回報的隊員",
+      "status": "狀態",
+      "declineReason": "不公告的原因",
+      "standard": "完成標準",
+      "slots": "名額",
+      "claimsCloseAt": "認領截止",
+      "dueAt": "完成期限",
+      "cancelReason": "取消原因",
+      "reportNumber": "來自第幾號回報"
     },
-    "syncActor": "Keycloak 群組同步"
+    "syncActor": "Keycloak 群組同步",
+    "statuses": {
+      "pending": "待審查",
+      "accepted": "已公告",
+      "declined": "不公告",
+      "withdrawn": "已撤回",
+      "open": "開放認領",
+      "assigned": "執行中",
+      "closed": "已結束",
+      "cancelled": "已取消"
+    }
   },
   "Reminders": {
     "alertTitle": "還有 {points} 點還沒安排處罰",
@@ -402,24 +440,152 @@
     "safety": "有 {points} 點安全類點數還沒安排，必須重上安全課才能消除，請找幹部安排。"
   },
   "Settings": {
-    "title": "提醒設定",
-    "description": "設定未安排點數到多少要提醒，以及處罰前幾天開始提醒。未安排點數是本季違規點數扣掉已經安排或完成處罰的點數。",
+    "title": "規則與提醒",
+    "description": "點數提醒的門檻，以及消點任務的規則。未安排點數是本季違規點數扣掉已經安排或完成處罰的點數。",
     "fields": {
       "warnPoints": "提醒門檻（黃色）",
       "alertPoints": "警告門檻（紅色）",
-      "dueSoonDays": "處罰前幾天開始提醒"
+      "dueSoonDays": "處罰前幾天開始提醒",
+      "minutesPerPoint": "每點的工作時間（分鐘）",
+      "maxTaskPoints": "每人每項任務最多點數",
+      "shortTaskDays": "短期任務：公告後幾天內到期",
+      "shortClaimHours": "短期任務開放認領（小時）",
+      "claimHours": "一般任務開放認領（小時）",
+      "reviewHours": "回報幾小時內要審查",
+      "sameDayReviewDays": "希望幾天內完成的回報要當天審查"
     },
     "pointsValue": "{points} 點",
     "daysValue": "{days, plural, =0 {只在當天提醒} other {# 天}}",
-    "editTitle": "編輯提醒設定",
+    "editTitle": "編輯規則與提醒",
     "warnHelp": "未安排點數到這個數字會用黃色提醒",
     "alertHelp": "要比提醒門檻大，到這個點數會用紅色警告",
     "alertError": "要介於 1 到 100，而且比提醒門檻大",
     "dueSoonHelp": "0 表示只在處罰當天提醒",
-    "dueSoonError": "要介於 0 到 30"
+    "dueSoonError": "要介於 0 到 30",
+    "reminders": "提醒",
+    "tasks": "任務規則",
+    "tasksDescription": "改了之後只影響之後的回報和公告，已經公告的任務不變。",
+    "rangeError": "要介於 {min} 到 {max}",
+    "values": {
+      "minutesPerPoint": "{value} 分鐘",
+      "maxTaskPoints": "{value} 點",
+      "shortTaskDays": "{value} 天",
+      "shortClaimHours": "{value} 小時",
+      "claimHours": "{value} 小時",
+      "reviewHours": "{value} 小時",
+      "sameDayReviewDays": "{value} 天"
+    }
   },
   "Categories": {
     "general": "一般類",
     "safety": "安全類"
+  },
+  "Reports": {
+    "title": "回報",
+    "description": "看到需要整理的地方就回報，幹部審查後會公告成任務。",
+    "add": "新增回報",
+    "addTitle": "回報需要整理的地方",
+    "submit": "送出回報",
+    "added": "已送出，等幹部審查",
+    "fields": {
+      "title": "要做什麼",
+      "description": "說明",
+      "photoUrl": "照片連結",
+      "desiredBy": "希望哪天前完成"
+    },
+    "titleHelp": "例如：整理零件櫃第二層",
+    "photoHelp": "可以先把照片傳到 Slack，再貼上那則訊息的連結",
+    "mine": "我的回報",
+    "mineEmpty": "你還沒有回報過",
+    "review": "待審查",
+    "reviewEmpty": "沒有等待審查的回報",
+    "handled": "已處理",
+    "handledDescription": "最近 {count} 筆。已公告的回報還可以再拆出一項任務。",
+    "status": {
+      "pending": "待審查",
+      "accepted": "已公告",
+      "declined": "不公告",
+      "withdrawn": "已撤回"
+    },
+    "meta": "第 {number} 號・希望 {date} 前完成",
+    "metaWithName": "第 {number} 號・{name}・希望 {date} 前完成",
+    "photo": "看照片",
+    "declineReason": "不公告的原因：{reason}",
+    "publishedAs": "公告成：",
+    "reviewBy": "審查期限 {time}（剩 {left}）",
+    "reviewLate": "已超過審查期限（{time}）",
+    "withdraw": "撤回",
+    "withdrawTitle": "撤回回報",
+    "withdrawMessage": "要撤回「{title}」嗎？",
+    "decline": "不公告",
+    "declineTitle": "不公告「{title}」",
+    "reason": "原因",
+    "reasonHelp": "回報的人看得到",
+    "publish": "公告任務",
+    "publishAnother": "再公告一項"
+  },
+  "Tasks": {
+    "title": "任務",
+    "description": "做任務可以消掉一般類的點數。",
+    "publish": "公告任務",
+    "publishTitle": "公告任務",
+    "published": "已公告任務",
+    "fields": {
+      "title": "任務項目",
+      "description": "說明",
+      "standard": "完成標準",
+      "points": "每人點數",
+      "slots": "名額",
+      "dueAt": "完成期限",
+      "claimsCloseAt": "認領截止",
+      "status": "狀態",
+      "publishedAt": "公告時間"
+    },
+    "standardHelp": "做到什麼程度才算完成，確認時會照這個檢查",
+    "pointsValue": "{points} 點（約 {minutes} 分鐘）",
+    "slotsValue": "{slots} 人",
+    "slotsError": "要介於 1 到 20",
+    "pointsError": "最多 {max} 點，超過的話請增加名額或拆成多項任務",
+    "claimWindow": "現在公告的話，開放認領到 {time}",
+    "claimWindowHelp": "認領截止時間由系統依期限計算",
+    "fixedHelp": "公告後只能改說明和完成標準。要改點數、名額或期限，請取消後重新公告。",
+    "phase": {
+      "claimable": "開放認領",
+      "waiting": "等待選人",
+      "assigned": "執行中",
+      "closed": "已結束",
+      "cancelled": "已取消"
+    },
+    "sections": {
+      "claimable": "可以認領",
+      "waiting": "等待選人",
+      "assigned": "進行中",
+      "finished": "已結束"
+    },
+    "empty": "目前沒有任務",
+    "emptyDescription": "看到需要整理的地方，可以到「回報」頁告訴幹部。",
+    "finishedNote": "最近 {count} 項",
+    "line": "{points} 點・{slots} 人・{due} 前完成",
+    "left": {
+      "days": "{days} 天 {hours} 小時",
+      "hours": "{hours} 小時 {minutes} 分鐘",
+      "minutes": "{minutes} 分鐘"
+    },
+    "leftLine": "剩 {left}",
+    "passed": "已截止",
+    "claimsLeft": "認領剩 {left}",
+    "number": "第 {number} 號任務",
+    "back": "所有任務",
+    "cancelReason": "取消原因：{reason}",
+    "edit": "修改文字",
+    "editTitle": "修改說明和完成標準",
+    "edited": "已儲存",
+    "cancel": "取消任務",
+    "cancelTitle": "取消「{title}」",
+    "cancelled": "已取消任務",
+    "reason": "原因",
+    "cancelReasonHelp": "所有隊員都看得到",
+    "copy": "複製成新任務",
+    "keep": "不要取消"
   }
 }

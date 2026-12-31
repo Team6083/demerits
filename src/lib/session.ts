@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { type ActionFailure, fail } from "./action-result";
+import { resolveAccountLink } from "./data/records";
 
 export type Viewer = {
   id: string;
@@ -43,4 +44,17 @@ export async function requireEditor(adminOnly: boolean): Promise<{ actor: string
   if (!session.user.allowed) return fail("missing_role");
   if (!(adminOnly ? session.user.isAdmin : session.user.canEdit)) return fail("forbidden");
   return { actor: session.user.email ?? session.user.id ?? "unknown" };
+}
+
+/** Someone acting for themselves: `memberId` is the member their account is linked to, if any. */
+export type Person = { actor: string; accountId: string; name: string; memberId: string | null };
+
+/** For server actions anyone who may use the app can take for themselves, e.g. reporting work or claiming a task. */
+export async function requirePerson(): Promise<Person | ActionFailure> {
+  const viewer = await getViewer();
+  if (viewer === "signed_out") return fail("unauthenticated");
+  if (viewer === "no_access") return fail("missing_role");
+  if (!viewer.id) return fail("forbidden");
+  const link = await resolveAccountLink({ accountId: viewer.id, accountName: viewer.name, email: viewer.verifiedEmail });
+  return { actor: viewer.email ?? viewer.id, accountId: viewer.id, name: viewer.name, memberId: "memberId" in link ? link.memberId : null };
 }

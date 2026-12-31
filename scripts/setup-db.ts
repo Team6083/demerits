@@ -11,6 +11,7 @@
 
 import { INDEXES } from "./db-indexes";
 import { PrismaClient } from "../src/generated/prisma";
+import { DEFAULT_TASK_RULES } from "../src/lib/tasks";
 
 async function main() {
   const prisma = new PrismaClient();
@@ -41,6 +42,11 @@ async function main() {
         updates: [{ q: { category: { $exists: false } }, u: { $set: { category: "general" } }, multi: true }],
       });
     }
+    // Settings saved before they held the rules of tasks.
+    await prisma.$runCommandRaw({
+      update: "Settings",
+      updates: Object.entries(DEFAULT_TASK_RULES).map(([field, value]) => ({ q: { [field]: { $exists: false } }, u: { $set: { [field]: value } }, multi: true })),
+    });
     console.log("Fields are filled in.");
   } finally {
     await prisma.$disconnect();

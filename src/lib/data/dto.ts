@@ -1,7 +1,8 @@
 // What server pages hand to client components: plain JSON, dates as RFC 3339 strings.
 
-import type { AuditEntry, Choice, Member, Penalty, Season, Violation } from "@/generated/prisma";
+import type { AuditEntry, Choice, Member, Penalty, Season, Task, TaskReport, Violation } from "@/generated/prisma";
 import { type PointCategory, toPointCategory } from "../categories";
+import type { ReportStatus, TaskStatus } from "../tasks";
 
 export type MemberDTO = Pick<Member, "id" | "version" | "name" | "position" | "group" | "teams" | "note" | "active" | "synced">;
 export type ViolationDTO = Pick<Violation, "id" | "version" | "number" | "memberId" | "reason" | "points" | "note"> & {
@@ -53,3 +54,51 @@ export type AuditDTO = Pick<AuditEntry, "id" | "actor" | "action" | "objectType"
   /** Says which record the entry is about, even after the record is gone. */
   subject: { number?: number; name?: string; gone: boolean };
 };
+
+export type TaskDTO = Pick<Task, "id" | "version" | "number" | "title" | "description" | "standard" | "points" | "slots" | "cancelReason"> & {
+  publishedAt: string;
+  claimsCloseAt: string;
+  dueAt: string;
+  status: TaskStatus;
+};
+
+export const toTaskDTO = (t: Task): TaskDTO => ({
+  id: t.id,
+  version: t.version,
+  number: t.number,
+  title: t.title,
+  description: t.description,
+  standard: t.standard,
+  points: t.points,
+  slots: t.slots,
+  cancelReason: t.cancelReason,
+  publishedAt: t.publishedAt.toISOString(),
+  claimsCloseAt: t.claimsCloseAt.toISOString(),
+  dueAt: t.dueAt.toISOString(),
+  status: t.status as TaskStatus,
+});
+
+export type ReportDTO = Pick<TaskReport, "id" | "version" | "number" | "title" | "description" | "photoUrl" | "reporterName" | "declineReason"> & {
+  createdAt: string;
+  desiredBy: string;
+  reviewBy: string;
+  status: ReportStatus;
+  /** The tasks it was published as. */
+  tasks: Pick<TaskDTO, "id" | "number" | "title">[];
+};
+
+export const toReportDTO = (r: TaskReport, tasks: Task[]): ReportDTO => ({
+  id: r.id,
+  version: r.version,
+  number: r.number,
+  title: r.title,
+  description: r.description,
+  photoUrl: r.photoUrl,
+  reporterName: r.reporterName,
+  declineReason: r.declineReason,
+  createdAt: r.createdAt.toISOString(),
+  desiredBy: r.desiredBy.toISOString(),
+  reviewBy: r.reviewBy.toISOString(),
+  status: r.status as ReportStatus,
+  tasks: tasks.filter((t) => t.reportId === r.id).map(({ id, number, title }) => ({ id, number, title })),
+});

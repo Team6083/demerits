@@ -129,6 +129,74 @@ model Settings {
   alertPoints Int
   // How many days ahead a penalty counts as coming up.
   dueSoonDays Int
+
+  // The rules of tasks (src/lib/tasks.ts). A task keeps the points and times it was published with.
+  minutesPerPoint   Int @default(20)
+  maxTaskPoints     Int @default(3)
+  shortTaskDays     Int @default(3)
+  shortClaimHours   Int @default(1)
+  claimHours        Int @default(24)
+  reviewHours       Int @default(24)
+  sameDayReviewDays Int @default(2)
+}
+
+// Work someone noticed and thinks a task should be made of. Anyone who can use the app can report.
+model TaskReport {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  version   Int      @default(1)
+
+  number            Int       @unique
+  title             String
+  description       String?
+  photoUrl          String?
+  // Midnight of the day it should be done by, in the team's time zone (TZ).
+  desiredBy         DateTime
+  // When officers must have reviewed it, worked out when it was reported.
+  reviewBy          DateTime
+  // The sign-in account that reported it: it need not be linked to a member.
+  reporterAccountId String
+  reporterName      String
+  reporterMemberId  String?   @db.ObjectId
+  // pending | accepted | declined | withdrawn. Accepted: published as one or more tasks.
+  status            String    @default("pending")
+  reviewedBy        String?
+  reviewedAt        DateTime?
+  declineReason     String?
+
+  @@index([status])
+  @@index([reporterAccountId])
+  @@index([reporterMemberId])
+}
+
+// A published task: members claim it, and clear points by doing it.
+model Task {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  version   Int      @default(1)
+
+  number        Int      @unique
+  // The report it came from, if any.
+  reportId      String?  @db.ObjectId
+  title         String
+  description   String?
+  // What it takes to count as done.
+  standard      String
+  // Points each person clears, and how many people it takes.
+  points        Int
+  slots         Int
+  publishedAt   DateTime
+  claimsCloseAt DateTime
+  dueAt         DateTime
+  // open | assigned | closed | cancelled. An open task takes claims until claimsCloseAt.
+  status        String   @default("open")
+  cancelReason  String?
+  createdBy     String
+
+  @@index([status])
+  @@index([reportId])
 }
 
 // Values offered in the violation reason and penalty task pickers.
@@ -144,7 +212,7 @@ model Choice {
   @@unique([kind, label])
 }
 
-// Next sequence number per object type ("violation", "penalty").
+// Next sequence number per object type ("violation", "penalty", "report", "task").
 model Counter {
   id     String    @id @map("_id")
   value  Int

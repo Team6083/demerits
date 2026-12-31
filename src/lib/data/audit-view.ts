@@ -17,14 +17,16 @@ function recorded(changes: AuditChange[], field: string): unknown {
 
 export async function toAuditDTOs(entries: AuditEntry[]): Promise<AuditDTO[]> {
   const idsOf = (type: string) => [...new Set(entries.filter((e) => e.objectType === type).map((e) => e.objectId))];
-  const [violations, penalties, members, seasons, links] = await Promise.all([
+  const [violations, penalties, reports, tasks, members, seasons, links] = await Promise.all([
     prisma.violation.findMany({ where: { id: { in: idsOf("violation") } }, select: { id: true, number: true } }),
     prisma.penalty.findMany({ where: { id: { in: idsOf("penalty") } }, select: { id: true, number: true } }),
+    prisma.taskReport.findMany({ where: { id: { in: idsOf("report") } }, select: { id: true, number: true } }),
+    prisma.task.findMany({ where: { id: { in: idsOf("task") } }, select: { id: true, number: true } }),
     prisma.member.findMany({ where: { id: { in: idsOf("member") } }, select: { id: true, name: true } }),
     prisma.season.findMany({ where: { id: { in: idsOf("season") } }, select: { id: true, name: true } }),
     prisma.accountLink.findMany({ where: { id: { in: idsOf("link") } }, select: { id: true, accountName: true } }),
   ]);
-  const numbers = new Map([...violations, ...penalties].map((r) => [r.id, r.number]));
+  const numbers = new Map([...violations, ...penalties, ...reports, ...tasks].map((r) => [r.id, r.number]));
   const names = new Map([...members, ...seasons, ...links.map((l) => ({ id: l.id, name: l.accountName }))].map((r) => [r.id, r.name]));
   const nameField: Record<string, string> = { choice: "label", link: "accountName" };
   // Choices are deleted outright and never renamed, so their label in the entry is all there is.

@@ -9,7 +9,8 @@ import prisma from "../prisma";
 import { DEFAULT_SETTINGS } from "../reminders";
 import { currentSeason, dateFilter, seasonRanges } from "../seasons";
 import { pointsOf } from "../summary";
-import type { ChoiceKind, MemberInput, NewViolationsInput, PenaltyInput, SeasonInput, SettingsInput, ViolationInput } from "../validation";
+import { DEFAULT_TASK_RULES } from "../tasks";
+import { type ChoiceKind, type MemberInput, type NewViolationsInput, type PenaltyInput, type SeasonInput, type SettingsInput, TASK_RULE_RANGES, type ViolationInput } from "../validation";
 import { transact } from "./transaction";
 
 const MEMBER_FIELDS = ["name", "position", "group", "teams", "note", "active", "email"] as const;
@@ -17,12 +18,13 @@ const VIOLATION_FIELDS = ["occurredAt", "memberId", "reason", "points", "categor
 const PENALTY_FIELDS = ["scheduledOn", "memberId", "supervisorId", "task", "points", "category", "completed", "note"] as const;
 const SEASON_FIELDS = ["name", "startsOn"] as const;
 export const LINK_FIELDS = ["memberId", "accountName", "email"] as const;
-const SETTINGS_FIELDS = ["warnPoints", "alertPoints", "dueSoonDays"] as const;
+const SETTINGS_FIELDS = ["warnPoints", "alertPoints", "dueSoonDays", ...Object.keys(TASK_RULE_RANGES)] as (keyof SettingsInput)[];
+const DEFAULTS: SettingsInput = { ...DEFAULT_SETTINGS, ...DEFAULT_TASK_RULES };
 const SETTINGS_ID = "app";
 // Created and deleted records also note their number in the audit log, so the entry still says which one it was.
-const NUMBERED = ["number"] as const;
+export const NUMBERED = ["number"] as const;
 
-export const OBJECT_TYPES = ["violation", "penalty", "member", "choice", "season", "link", "settings"] as const;
+export const OBJECT_TYPES = ["violation", "penalty", "member", "choice", "season", "link", "settings", "report", "task"] as const;
 export type ObjectType = (typeof OBJECT_TYPES)[number];
 
 export async function audit(
@@ -32,8 +34,8 @@ export async function audit(
   await tx.auditEntry.create({ data: { ...entry, changes: entry.changes as Prisma.InputJsonValue } });
 }
 
-/** The next `count` human-facing numbers for violations or penalties, atomically and consecutive. */
-async function nextNumbers(tx: Prisma.TransactionClient, name: "violation" | "penalty", count: number): Promise<number[]> {
+/** The next `count` human-facing numbers of a kind of record, atomically and consecutive. */
+export async function nextNumbers(tx: Prisma.TransactionClient, name: "violation" | "penalty" | "report" | "task", count: number): Promise<number[]> {
   const counter = await tx.counter.upsert({
     where: { id: name },
     create: { id: name, value: count },
@@ -105,12 +107,11 @@ export function countMembersWithoutEmail() {
   return prisma.member.count({ where: { active: true, OR: [{ email: null }, { email: { isSet: false } }] } });
 }
 
-/** The reminder settings, or the defaults (version 0) until an admin saves them. */
-export async function getSettings() {
+/** The settings, or the defaults (version 0) until an admin saves them. */
+export async function getSettings(): Promise<SettingsInput & { version: number }> {
   const saved = await prisma.settings.findUnique({ where: { id: SETTINGS_ID } });
-  if (!saved) return { version: 0, ...DEFAULT_SETTINGS };
-  const { version, warnPoints, alertPoints, dueSoonDays } = saved;
-  return { version, warnPoints, alertPoints, dueSoonDays };
+  if (!saved) return { version: 0, ...DEFAULTS };
+  return { version: saved.version, ...Object.fromEntries(SETTINGS_FIELDS.map((field) => [field, saved[field]])) as SettingsInput };
 }
 
 export async function listChoices() {
@@ -142,7 +143,7 @@ async function checkChoice(kind: ChoiceKind, label: string, field: string, keep?
 }
 
 /** Writes `data` only if `version` is still current; tells a missing record from a stale one. */
-async function updateVersioned<T extends { id: string; version: number }>(
+export async function updateVersioned<T extends { id: string; version: number }>(
   objectType: ObjectType,
   before: T | null,
   version: number,
@@ -210,14 +211,16 @@ export async function deleteMember(id: string, version: number, actor: string): 
   // Keycloak would add them again at their next sign-in: take them out of the team's group instead.
   if (before.synced) return fail("managed_by_sync");
 
-  const [violations, penalties, supervised] = await Promise.all([
+  const [violations, penalties, supervised, reports] = await Promise.all([
     prisma.violation.count({ where: { memberId: id } }),
     prisma.penalty.count({ where: { memberId: id } }),
     prisma.penalty.count({ where: { supervisorId: id } }),
+    prisma.taskReport.count({ where: { reporterMemberId: id } }),
   ]);
   const blockers = [
     { objectType: "violation", count: violations },
     { objectType: "penalty", count: penalties + supervised },
+    { objectType: "report", count: reports },
   ].filter((b) => b.count > 0);
   if (blockers.length > 0) return fail("blocked_by_dependency", { blockers });
 
@@ -522,7 +525,7 @@ export async function unlinkMember(memberId: string, actor: string): Promise<Act
 
 // ---- Settings ----
 
-/** Saves the reminder settings; version 0 means they were still the defaults. */
+/** Saves the settings; version 0 means they were still the defaults. */
 export async function updateSettings(version: number, input: SettingsInput, actor: string): Promise<ActionResult> {
   const saved = await prisma.settings.findUnique({ where: { id: SETTINGS_ID } });
   if (saved) {
@@ -530,7 +533,7 @@ export async function updateSettings(version: number, input: SettingsInput, acto
       tx.settings.updateMany({ where: { id: SETTINGS_ID, version }, data: { ...input, version: { increment: 1 } } }));
   }
   if (version !== 0) return fail("version_conflict");
-  const changes = diffChanges(DEFAULT_SETTINGS, input, SETTINGS_FIELDS);
+  const changes = diffChanges(DEFAULTS, input, SETTINGS_FIELDS);
   return prisma.$transaction(async (tx) => {
     await tx.settings.create({ data: { id: SETTINGS_ID, ...input } });
     await audit(tx, { actor, action: "update", objectType: "settings", objectId: SETTINGS_ID, changes });
