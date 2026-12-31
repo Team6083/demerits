@@ -312,3 +312,27 @@ model TaskHold {
 
   @@index([taskId])
 }
+
+// A Slack message about a report or task, written together with the change it tells about and sent right after. What
+// it says is worked out when it is sent, so a late one is not out of date. Only written while Slack is set up.
+model SlackMessage {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // report_added | task_published | task_assigned | work_done | work_returned | task_cancelled
+  kind         String
+  reportId     String?   @db.ObjectId
+  taskId       String?   @db.ObjectId
+  assignmentId String?   @db.ObjectId
+  // waiting | sending | sent | failed | dropped (an officer gave up on it, or there is nothing left to tell)
+  status       String    @default("waiting")
+  // When someone last started sending it.
+  triedAt      DateTime?
+  // Where it was posted and which message it is, to reply in its thread. No ts when the webhook does not tell.
+  channel      String?
+  ts           String?
+
+  @@index([status])
+  @@index([taskId])
+}

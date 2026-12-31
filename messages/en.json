@@ -85,6 +85,7 @@
       "task_overdue": "This task is past its due time, so nobody can be assigned any more. Cancel it and publish it again.",
       "managed_by_task": "This record comes from a task. Change it on the task's page.",
       "own_task": "You cannot decide about your own task. Ask another officer.",
+      "slack_failed": "Slack still did not take the message. Try again later, or post it on Slack yourself.",
       "task_outside_season": "This task is due in the next season, so nobody can be assigned to it. Cancel it and publish it again.",
       "member_busy": "This member has another task on hand by now. Undo this once that one has a result or they withdraw the claim."
     },
@@ -637,7 +638,7 @@
       "waiting": "Claims have closed",
       "waitingHelp": "Waiting for an officer to confirm who does it.",
       "selected": "You were chosen; you can start",
-      "selectedHelp": "Take a photo before you start. When you are done, post the before and after photos on Slack, then hand in here.",
+      "selectedHelp": "Take a photo before you start. When you are done, post the before and after photos in the task's thread on Slack, then hand in here.",
       "notSelected": "You were not chosen this time",
       "notSelectedHelp": "You can claim another task right away.",
       "returned": "There is more to do",
@@ -729,6 +730,47 @@
       "undoMessage": "The violation it added is deleted, the points are set aside again, and you can decide once more. Points added for tasks missed later are not worked out again.",
       "undoRepublished": " This task was published again as No. {numbers}; cancel that one if it is not needed.",
       "undone": "Undone"
+    }
+  },
+  "Slack": {
+    "label": "{label}: ",
+    "listSeparator": ", ",
+    "report": "New task report: {title}",
+    "desiredBy": "Wanted by",
+    "reporter": "Reported by",
+    "openReports": "Review it",
+    "published": "New task: {title}",
+    "standard": "Done when",
+    "points": "Points per person",
+    "pointsValue": "{points, plural, one {# point} other {# points}}",
+    "slots": "Places",
+    "slotsValue": "{slots, plural, one {# person} other {# people}}",
+    "claimsCloseAt": "Claim before",
+    "dueAt": "Due",
+    "claim": "Claim it",
+    "assigned": "Starting: {title}",
+    "people": "Doing it",
+    "assignedHelp": "Take a photo before you start. When you are done, post the before and after photos in this message''s thread, then hand in on the site.",
+    "openTask": "See the task",
+    "done": "{name} finished \"{title}\" and cleared {points, plural, one {# point} other {# points}}",
+    "returned": "{name} has more to do on \"{title}\"",
+    "returnedHelp": "See the site for the reason.",
+    "cancelled": "The task \"{title}\" was cancelled"
+  },
+  "SlackUnsent": {
+    "title": "Not on Slack yet",
+    "help": "The change itself is saved. Check the channel before sending again: when the connection broke, the message may have gone out after all.",
+    "resend": "Send again",
+    "resent": "Sent to Slack",
+    "drop": "No need",
+    "dropped": "Skipped",
+    "kinds": {
+      "report_added": "New report",
+      "task_published": "Task announcement",
+      "task_assigned": "Who does the task",
+      "work_done": "Work done",
+      "work_returned": "Work sent back",
+      "task_cancelled": "Task cancelled"
     }
   }
 }

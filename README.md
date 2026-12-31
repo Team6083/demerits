@@ -60,6 +60,9 @@ Members clear general points by doing tasks:
    person's part instead, which does not count. Work handed in on time is never missed, also when it is checked later.
    A part marked by mistake can be undone, as long as the member has no other task on hand by then.
 
+With Slack set up, the app posts about new reports, tasks, who does them and how it went; see
+[docs/configuration.md](docs/configuration.md#slack-messages).
+
 The numbers above are the defaults; admins change them under Rules and reminders. A task keeps the numbers it was
 published with.
 

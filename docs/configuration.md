@@ -24,6 +24,12 @@ about settings that start but probably do not do what you want.
 | `TEAM_SYNC_RULES` | No | | Comma-separated `<group or role>=<team>` rules that set members' teams and whether they are on one from Keycloak, e.g. `/teams/*=$1`. Unset: teams are kept by hand. See [keycloak.md](keycloak.md#6-teams-from-groups-optional). |
 | `OIDC_GROUPS_CLAIM` | No | `groups` | Access token claim (a dot path) that lists the person's groups, for rules that match groups. |
 | `AUTH_KEYCLOAK_ALGORITHMS` | No | `RS256` | Comma-separated access token signature algorithms to accept. Asymmetric only (`RS*`, `PS*`, `ES*`, `EdDSA`). |
+| `SLACK_WEBHOOK_URL` | For Slack | | Webhook that posts about reports and tasks (see [Slack messages](#slack-messages)). Secret: whoever has the address can post. |
+| `SLACK_REPORTS_CHANNEL_ID` | For Slack | | ID of the channel for new reports, e.g. `C0123456789`. |
+| `SLACK_CLAIMS_CHANNEL_ID` | For Slack | | ID of the channel tasks are announced in. |
+| `SLACK_ASSIGNMENTS_CHANNEL_ID` | For Slack | | ID of the channel for who does a task, and its result. |
+| `PUBLIC_BASE_URL` | For Slack | | The https address people open, for the links in messages. |
+| `SLACK_LOCALE` | No | `en` | Language of the messages: `en` or `zh-TW`. |
 | `ORG_NAME` | No | | Organisation name shown next to the app name and in the footer. |
 | `TZ` | No | the system's | IANA time zone in which dates are shown, entered and imported, e.g. `Asia/Taipei`. Set it: container images default to UTC. |
 | `LOG_LEVEL` | No | `info` | `debug`, `info`, `warn` or `error`. |
@@ -40,6 +46,25 @@ The scheduled team sync job (`node dist/sync-teams.cjs`) also reads:
 | `TEAM_SYNC_CLIENT_ID` | For the job | Client with a service account that may view users (see [keycloak.md](keycloak.md#scheduled-sync)). |
 | `TEAM_SYNC_CLIENT_SECRET` | For the job | Its secret. Secret. |
 
+## Slack messages
+
+The app posts when someone reports work, a task is published, its people are confirmed, work is done or sent back, and
+a task is cancelled. Set all five settings marked "For Slack", or none: with none the app starts normally and logs
+that Slack messages are off; with only some it does not start.
+
+1. Create one webhook that may post to all three channels. This app sends the channel with every message, so it needs
+   [overlooking-bot](https://github.com/Team6083/overlooking-bot)'s webhook relay: Slack's own webhooks only post to
+   the channel they were made for. A workspace owner creates the webhook in the bot's App Home.
+2. Invite the bot to each channel; private ones do not work without it.
+3. Copy the channel IDs from each channel's details on Slack.
+
+Messages mention people by the email on their member record, which the relay looks up on Slack. Results are posted in
+the thread of the message they belong to when the relay returns its `X-Slack-Message-Ts` header; without it they are
+ordinary messages in the channel that name the task.
+
+A change is saved first and its message sent after. When that fails nothing is lost: officers see "Not on Slack yet"
+on the task or the reports page, and send it again there.
+
 ## Build arguments
 
 Set by CI when building the image; not settings.
@@ -55,4 +80,5 @@ Set by CI when building the image; not settings.
 JSON lines on stdout (pino), one object per line with `time`, `level`, `app` and `msg`. Requests carry an
 `X-Request-ID` header (taken from the proxy when present, otherwise generated) that is returned in the response.
 Refused actions (missing role, invalid input, version conflicts) are logged at `info` or `warn`; unexpected errors
-at `error`. Record contents and tokens are never logged.
+at `error`. Record contents, tokens and the Slack webhook
+address are never logged.
