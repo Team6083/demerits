@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { claimsCloseAt, DEFAULT_TASK_RULES, reviewBy, taskPhase, timeLeft } from "./tasks";
+import { claimBlock, claimsCloseAt, DEFAULT_TASK_RULES, pointsToClear, rankClaims, reviewBy, taskPhase, timeLeft } from "./tasks";
 import { parseLocalDateTime } from "./zoned-time";
 
 const TZ = "Asia/Taipei";
@@ -61,5 +61,55 @@ describe("timeLeft", () => {
     expect(timeLeft(at("2027-01-05T11:30"), now)).toEqual({ days: 1, hours: 1, minutes: 30 });
     expect(timeLeft(new Date(now.getTime() + 1), now)).toEqual({ days: 0, hours: 0, minutes: 1 });
     expect(timeLeft(now, now)).toBeNull();
+  });
+});
+
+describe("claimBlock", () => {
+  const member = { active: true, general: 2, safety: 0 };
+  const may = { member, phase: "claimable" as const, holding: null };
+
+  it("lets a member with outstanding general points claim", () => {
+    expect(claimBlock(may)).toBeNull();
+  });
+
+  it.each([
+    ["no points", { member: { ...member, general: 0 } }, "no_points"],
+    ["only safety points", { member: { ...member, general: 0, safety: 5 } }, "safety_only"],
+    ["another task on hand", { holding: "other" as const }, "busy"],
+    ["claimed it already", { holding: "this" as const }, "claimed"],
+    ["claims have closed", { phase: "waiting" as const }, "closed"],
+    ["left the team", { member: { ...member, active: false } }, "inactive"],
+    ["no linked member", { member: null }, "not_linked"],
+  ])("refuses with the reason: %s", (_, over, reason) => {
+    expect(claimBlock({ ...may, ...over })).toBe(reason);
+  });
+});
+
+describe("rankClaims", () => {
+  const claim = (memberId: string, points: number, time: string, active = true) => ({ memberId, points, claimedAt: at(`2027-01-04T${time}`), active });
+  const chosen = (claims: Parameters<typeof rankClaims>[0], slots: number) => rankClaims(claims, slots).filter((c) => c.selected).map((c) => c.memberId);
+
+  it("puts the most outstanding points first", () => {
+    expect(chosen([claim("a", 2, "10:01"), claim("b", 3, "10:30")], 1)).toEqual(["b"]);
+  });
+
+  it("breaks a tie by who claimed first", () => {
+    expect(chosen([claim("a", 3, "10:05"), claim("b", 3, "10:04")], 1)).toEqual(["b"]);
+  });
+
+  it("passes over people who left or no longer owe points, and says why", () => {
+    const ranked = rankClaims([claim("a", 0, "10:01"), claim("b", 9, "10:02", false), claim("c", 1, "10:03")], 2);
+    expect(ranked.map((c) => [c.memberId, c.rank, c.selected, c.skipped])).toEqual([
+      ["c", 1, true, null],
+      ["b", null, false, "inactive"],
+      ["a", null, false, "no_points"],
+    ]);
+  });
+});
+
+describe("pointsToClear", () => {
+  it("never clears more than is outstanding", () => {
+    expect(pointsToClear(3, 1)).toBe(1);
+    expect(pointsToClear(2, 5)).toBe(2);
   });
 });

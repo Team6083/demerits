@@ -21,6 +21,7 @@ export function useActionMessages() {
       const list = failure.blockers.map((b) => t(`blockers.${b.objectType}`, { count: b.count })).join(t("listSeparator"));
       return t("blocked_by_dependency", { list });
     }
+    if (failure.code === "claim_refused" && failure.reason) return t(`claim.${failure.reason}`);
     return t.has(`codes.${failure.code}`) ? t(`codes.${failure.code}`) : t("codes.internal_error");
   }, [t, fieldMessage]);
 

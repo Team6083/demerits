@@ -45,6 +45,12 @@ Members clear general points by doing tasks:
    person clears at most 3 points per task.
 3. The system works out how long the task can be claimed from when it is due: one hour when that is within 72 hours,
    otherwise 24 hours. Once published only the wording can change; anything else means cancelling and publishing again.
+4. Members whose account is linked to them and who have outstanding general points claim it, one task at a time, and
+   can withdraw until claims close. Everyone sees who claimed.
+5. Then the system ranks the claims: most outstanding general points first, then the earliest claim. An officer
+   confirms the result, and fills places left by assigning members directly, or takes fewer people. Each person gets a
+   penalty dated when the task is due, for the task's points or what they have outstanding if that is less. It can only
+   be changed from the task.
 
 The numbers above are the defaults; admins change them under Rules and reminders. A task keeps the numbers it was
 published with.

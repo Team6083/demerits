@@ -75,6 +75,12 @@ async function main() {
   const prisma = new PrismaClient();
   try {
     const existing = await prisma.member.count() + await prisma.violation.count() + await prisma.penalty.count();
+    // Tasks name members and penalties by id, which importing again would replace.
+    if (await prisma.task.count() + await prisma.taskReport.count() > 0) {
+      console.error("The database already has task reports or tasks, so the spreadsheet can no longer be imported into it.");
+      process.exitCode = 1;
+      return;
+    }
     if (existing > 0 && !replace) {
       console.error("The database already has members or records. Run with --replace to delete them first.");
       process.exit(1);

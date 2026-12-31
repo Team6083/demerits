@@ -7,7 +7,7 @@ import { diffChanges } from "../audit";
 import type { PointCategory } from "../categories";
 import prisma from "../prisma";
 import { DEFAULT_SETTINGS } from "../reminders";
-import { currentSeason, dateFilter, seasonRanges } from "../seasons";
+import { currentSeason, dateFilter, seasonRanges, splitsSeason } from "../seasons";
 import { pointsOf } from "../summary";
 import { DEFAULT_TASK_RULES } from "../tasks";
 import { type ChoiceKind, type MemberInput, type NewViolationsInput, type PenaltyInput, type SeasonInput, type SettingsInput, TASK_RULE_RANGES, type ViolationInput } from "../validation";
@@ -15,7 +15,7 @@ import { transact } from "./transaction";
 
 const MEMBER_FIELDS = ["name", "position", "group", "teams", "note", "active", "email"] as const;
 const VIOLATION_FIELDS = ["occurredAt", "memberId", "reason", "points", "category", "note"] as const;
-const PENALTY_FIELDS = ["scheduledOn", "memberId", "supervisorId", "task", "points", "category", "completed", "note"] as const;
+export const PENALTY_FIELDS = ["scheduledOn", "memberId", "supervisorId", "task", "points", "category", "completed", "note"] as const;
 const SEASON_FIELDS = ["name", "startsOn"] as const;
 export const LINK_FIELDS = ["memberId", "accountName", "email"] as const;
 const SETTINGS_FIELDS = ["warnPoints", "alertPoints", "dueSoonDays", ...Object.keys(TASK_RULE_RANGES)] as (keyof SettingsInput)[];
@@ -211,16 +211,19 @@ export async function deleteMember(id: string, version: number, actor: string): 
   // Keycloak would add them again at their next sign-in: take them out of the team's group instead.
   if (before.synced) return fail("managed_by_sync");
 
-  const [violations, penalties, supervised, reports] = await Promise.all([
+  const [violations, penalties, supervised, reports, claims, direct] = await Promise.all([
     prisma.violation.count({ where: { memberId: id } }),
     prisma.penalty.count({ where: { memberId: id } }),
     prisma.penalty.count({ where: { supervisorId: id } }),
     prisma.taskReport.count({ where: { reporterMemberId: id } }),
+    prisma.taskClaim.count({ where: { memberId: id } }),
+    prisma.taskAssignment.count({ where: { memberId: id, source: "direct" } }),
   ]);
   const blockers = [
     { objectType: "violation", count: violations },
     { objectType: "penalty", count: penalties + supervised },
     { objectType: "report", count: reports },
+    { objectType: "claim", count: claims + direct },
   ].filter((b) => b.count > 0);
   if (blockers.length > 0) return fail("blocked_by_dependency", { blockers });
 
@@ -342,6 +345,7 @@ export async function createPenalty(input: PenaltyInput, actor: string): Promise
 
 export async function updatePenalty(id: string, version: number, input: PenaltyInput, actor: string): Promise<ActionResult> {
   const before = await prisma.penalty.findUnique({ where: { id } });
+  if (before?.taskId) return fail("managed_by_task");
   const fields = [
     ...await checkMembers(
       [input.memberId, input.supervisorId],
@@ -365,6 +369,7 @@ export async function updatePenalty(id: string, version: number, input: PenaltyI
 /** Marks a penalty done or not done, keeping every other field. */
 export async function setPenaltyCompleted(id: string, version: number, completed: boolean, actor: string): Promise<ActionResult> {
   const before = await prisma.penalty.findUnique({ where: { id } });
+  if (before?.taskId) return fail("managed_by_task");
   return updateVersioned("penalty", before, version, { ...before, completed }, ["completed"], actor, (tx) =>
     tx.penalty.updateMany({ where: { id, version }, data: { completed, version: { increment: 1 } } }));
 }
@@ -372,6 +377,7 @@ export async function setPenaltyCompleted(id: string, version: number, completed
 export async function deletePenalty(id: string, version: number, actor: string): Promise<ActionResult> {
   const before = await prisma.penalty.findUnique({ where: { id } });
   if (!before) return fail("not_found");
+  if (before.taskId) return fail("managed_by_task");
   if (before.version !== version) return fail("version_conflict");
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.penalty.deleteMany({ where: { id, version } });
@@ -426,15 +432,22 @@ export async function deleteChoice(id: string, actor: string): Promise<ActionRes
 
 // ---- Seasons ----
 
-/** Name and start day must each be unique; `except` is the season being edited. */
+/**
+ * Name and start day must each be unique, and no task still going on may end up in another season than the violations
+ * it clears: its points would be cleared there, not where they were added. `except` is the season being edited.
+ */
 async function seasonConflicts(input: SeasonInput, except?: string) {
-  const [byName, byStart] = await Promise.all([
+  const [seasons, open, going, byName, byStart] = await Promise.all([
+    listSeasons(),
+    prisma.task.findMany({ where: { status: "open" }, select: { dueAt: true } }),
+    prisma.taskAssignment.findMany({ where: { status: { in: ["active", "submitted"] } }, select: { dueAt: true } }),
     prisma.season.findUnique({ where: { name: input.name } }),
     prisma.season.findUnique({ where: { startsOn: input.startsOn } }),
   ]);
   return [
     ...(byName && byName.id !== except ? [{ field: "name", code: "duplicate" }] : []),
-    ...(byStart && byStart.id !== except ? [{ field: "startsOn", code: "duplicate" }] : []),
+    ...(byStart && byStart.id !== except ? [{ field: "startsOn", code: "duplicate" }]
+      : splitsSeason(seasons, input.startsOn, except, [...open, ...going].map((t) => t.dueAt)) ? [{ field: "startsOn", code: "splits_task" }] : []),
   ];
 }
 

@@ -15,6 +15,7 @@ const OBJECT_TYPES = ["violation", "penalty", "member", "choice", "season", "lin
 const DATE_TIME_FIELDS = new Set(["occurredAt", "reviewBy", "claimsCloseAt", "dueAt"]);
 const DATE_FIELDS = new Set(["scheduledOn", "startsOn", "desiredBy"]);
 const MEMBER_FIELDS = new Set(["memberId", "supervisorId", "reporterMemberId"]);
+const MEMBER_LIST_FIELDS = new Set(["claimedBy", "assignedTo"]);
 const BOOLEAN_FIELDS = new Set(["completed", "active", "approved", "synced"]);
 const ACTION_COLORS: Record<string, string> = { create: "green", update: "blue", delete: "red" };
 
@@ -46,6 +47,7 @@ export default function AuditPanel(props: {
   const value = (field: string, raw: unknown): string => {
     if (raw === null || raw === undefined || raw === "") return t("empty");
     if (MEMBER_FIELDS.has(field)) return memberNames[String(raw)] ?? t("unknownMember");
+    if (MEMBER_LIST_FIELDS.has(field)) return [raw].flat().map((id) => memberNames[String(id)] ?? t("unknownMember")).join(tc("listJoin"));
     if (BOOLEAN_FIELDS.has(field)) return raw ? t("yes") : t("no");
     if (DATE_TIME_FIELDS.has(field)) return dates.dateTime(String(raw));
     if (DATE_FIELDS.has(field)) return dates.date(String(raw));

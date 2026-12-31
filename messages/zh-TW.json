@@ -80,13 +80,18 @@
       "version_conflict": "這筆紀錄剛剛被其他人改過，請重新整理頁面後再試一次。",
       "internal_error": "發生錯誤，請稍後再試。",
       "managed_by_sync": "這位隊員是依 Keycloak 群組自動加入的，下次登入又會被加回來。請到 Keycloak 把這位隊員移出隊伍群組，系統會自動改成「已離隊」。",
-      "too_many_reports": "你已經有 10 筆回報在等審查，請等幹部處理完，或先撤回一筆。"
+      "too_many_reports": "你已經有 10 筆回報在等審查，請等幹部處理完，或先撤回一筆。",
+      "ranking_changed": "順位或點數剛剛變了，請看過新的結果再確認一次。",
+      "task_overdue": "這項任務已經過了完成期限，不能再指派。請取消後重新公告。",
+      "managed_by_task": "這筆紀錄是任務產生的，請到任務頁操作。",
+      "task_outside_season": "這項任務的完成期限落在下一個賽季，不能指派。請取消後重新公告。"
     },
     "blocked_by_dependency": "還有{list}記著這位隊員，所以不能刪除，請改成「已離隊」。",
     "blockers": {
       "violation": "{count} 筆違規紀錄",
       "penalty": "{count} 筆處罰紀錄",
-      "report": "{count} 筆任務回報"
+      "report": "{count} 筆任務回報",
+      "claim": "{count} 筆任務認領或指派"
     },
     "listSeparator": "和",
     "fields": {
@@ -104,7 +109,19 @@
       "invalid_link": "請貼上 https:// 開頭的完整網址",
       "in_the_past": "不能早於今天",
       "before_claims_close": "太早了，必須晚於認領截止時間",
-      "outside_season": "必須在目前的賽季內"
+      "outside_season": "必須在目前的賽季內",
+      "too_many_people": "超過名額了",
+      "slots_left": "名額還沒滿，請再指派人，或勾選減少名額",
+      "splits_task": "有進行中的任務會因此和它要消的違規分到不同賽季，請先完成或取消那些任務"
+    },
+    "claim": {
+      "not_linked": "你的帳號還沒連結到隊員，請幹部在隊員資料填上你的 email。",
+      "inactive": "你目前是已離隊狀態，不能認領。",
+      "closed": "認領已經截止。",
+      "claimed": "你已經認領這項任務了。",
+      "busy": "你還有一項任務沒做完，做完後才能再認領。",
+      "safety_only": "你只剩安全類點數，任務不能消，必須重上安全課。",
+      "no_points": "你沒有需要消的點數。"
     }
   },
   "Overview": {
@@ -396,7 +413,10 @@
       "claimsCloseAt": "認領截止",
       "dueAt": "完成期限",
       "cancelReason": "取消原因",
-      "reportNumber": "來自第幾號回報"
+      "reportNumber": "來自第幾號回報",
+      "taskId": "任務",
+      "claimedBy": "認領",
+      "assignedTo": "人選"
     },
     "syncActor": "Keycloak 群組同步",
     "statuses": {
@@ -560,12 +580,13 @@
       "claimable": "可以認領",
       "waiting": "等待選人",
       "assigned": "進行中",
-      "finished": "已結束"
+      "finished": "已結束",
+      "mine": "我的任務"
     },
     "empty": "目前沒有任務",
     "emptyDescription": "看到需要整理的地方，可以到「回報」頁告訴幹部。",
     "finishedNote": "最近 {count} 項",
-    "line": "{points} 點・{slots} 人・{due} 前完成",
+    "line": "{points} 點・{slots} 人・{claims} 人認領・{due} 前完成",
     "left": {
       "days": "{days} 天 {hours} 小時",
       "hours": "{hours} 小時 {minutes} 分鐘",
@@ -586,6 +607,56 @@
     "reason": "原因",
     "cancelReasonHelp": "所有隊員都看得到",
     "copy": "複製成新任務",
-    "keep": "不要取消"
+    "keep": "不要取消",
+    "claim": "認領這項任務",
+    "claimed": "已認領",
+    "withdraw": "撤回認領",
+    "withdrawn": "已撤回認領",
+    "mine": {
+      "claimed": "你已經認領",
+      "claimedHelp": "截止後由幹部確認人選。截止前可以撤回，重新認領時順位以新的時間計算。",
+      "waiting": "認領已截止",
+      "waitingHelp": "等幹部確認人選。",
+      "selected": "你入選了，可以開始",
+      "selectedHelp": "開始前先拍照，完成後要附上前後對照的照片。",
+      "notSelected": "這次沒有入選",
+      "notSelectedHelp": "你可以馬上認領別的任務。"
+    },
+    "me": "你",
+    "people": "執行的人",
+    "personLine": "{source, select, direct {幹部指派・} other {}}消 {points} 點",
+    "nameJoin": "、",
+    "notSelected": "有認領但沒入選：{names}",
+    "assignment": {
+      "active": "執行中",
+      "submitted": "已交件",
+      "done": "完成",
+      "missed": "沒做完",
+      "cancelled": "已取消"
+    },
+    "claims": "認領的人",
+    "claimsHelp": "截止後，未安排點數多的優先；一樣多時，先認領的優先。只算一般類點數。",
+    "rankedHelp": "依未安排的一般類點數由多到少，一樣多時先認領的優先。等幹部確認後才生效。",
+    "claimsEmpty": "還沒有人認領",
+    "claimLine": "{time} 認領・未安排 {points} 點",
+    "willDo": "入選",
+    "skipped": {
+      "inactive": "已離隊，跳過",
+      "no_points": "沒有點數可消，跳過"
+    },
+    "assign": "確認人選",
+    "assignTitle": "確認人選",
+    "assignConfirm": "確認 {count} 人",
+    "assigned": "已確認人選",
+    "selectedTitle": "依順位入選（{count}／{slots}）",
+    "selectedEmpty": "沒有人入選",
+    "clears": "消 {points} 點（未安排 {outstanding} 點）",
+    "directTitle": "直接指派",
+    "placesLeft": "還缺 {count} 人",
+    "directHelp": "只列出有一般類點數、手上沒有任務的隊員。",
+    "directEmpty": "目前沒有可以指派的人。可以減少名額，或取消任務。",
+    "fewerSlots": "不再找人，名額減少為 {count} 人",
+    "assignHelp": "確認後會替每個人安排一筆未完成的處罰，點數以現在為準，之後不會重算。",
+    "dueBeforeAssigned": "還沒確認人選就過了完成期限。請取消這項任務，再複製成新任務重新公告。"
   }
 }

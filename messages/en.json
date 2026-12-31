@@ -80,13 +80,18 @@
       "version_conflict": "Someone else changed this record in the meantime. Reload the page and try again.",
       "internal_error": "Something went wrong. Try again in a moment.",
       "managed_by_sync": "This member was added from their Keycloak groups and would come back at their next sign-in. Take them out of the team groups in Keycloak and they are marked as left.",
-      "too_many_reports": "You already have 10 reports waiting for review. Wait for an officer to handle them, or withdraw one."
+      "too_many_reports": "You already have 10 reports waiting for review. Wait for an officer to handle them, or withdraw one.",
+      "ranking_changed": "The order or points just changed. Look at the new result, then confirm again.",
+      "task_overdue": "This task is past its due time, so nobody can be assigned any more. Cancel it and publish it again.",
+      "managed_by_task": "This record comes from a task. Change it on the task's page.",
+      "task_outside_season": "This task is due in the next season, so nobody can be assigned to it. Cancel it and publish it again."
     },
     "blocked_by_dependency": "This member cannot be deleted while {list} still name them. Mark them inactive instead.",
     "blockers": {
       "violation": "{count, plural, one {# violation} other {# violations}}",
       "penalty": "{count, plural, one {# penalty} other {# penalties}}",
-      "report": "{count, plural, one {# report} other {# reports}}"
+      "report": "{count, plural, one {# report} other {# reports}}",
+      "claim": "{count, plural, one {# task claim or assignment} other {# task claims or assignments}}"
     },
     "listSeparator": " and ",
     "fields": {
@@ -104,7 +109,19 @@
       "invalid_link": "Paste a full address starting with https://",
       "in_the_past": "Cannot be before today",
       "before_claims_close": "Too early: must be after claims close",
-      "outside_season": "Must be within the current season"
+      "outside_season": "Must be within the current season",
+      "too_many_people": "More people than the task takes",
+      "slots_left": "There are places left: assign more people, or tick the box to take fewer",
+      "splits_task": "A task still going on would end up in another season than the violations it clears; finish or cancel it first"
+    },
+    "claim": {
+      "not_linked": "Your account is not linked to a member yet. Ask an officer to put your email on your record.",
+      "inactive": "You are marked as inactive, so you cannot claim tasks.",
+      "closed": "Claims have closed.",
+      "claimed": "You have already claimed this task.",
+      "busy": "You still have a task to finish before you can claim another.",
+      "safety_only": "You only have safety points left. Tasks cannot clear them; you need to retake the safety course.",
+      "no_points": "You have no points to clear."
     }
   },
   "Overview": {
@@ -396,7 +413,10 @@
       "claimsCloseAt": "Claims close",
       "dueAt": "Due",
       "cancelReason": "Reason for cancelling",
-      "reportNumber": "From report number"
+      "reportNumber": "From report number",
+      "taskId": "Task",
+      "claimedBy": "Claimed by",
+      "assignedTo": "Assigned to"
     },
     "syncActor": "Keycloak group sync",
     "statuses": {
@@ -560,12 +580,13 @@
       "claimable": "Open for claims",
       "waiting": "Waiting for assignment",
       "assigned": "In progress",
-      "finished": "Finished"
+      "finished": "Finished",
+      "mine": "My task"
     },
     "empty": "No tasks right now",
     "emptyDescription": "Seen something that needs tidying up? Tell the officers on the Reports page.",
     "finishedNote": "The latest {count}",
-    "line": "{points, plural, one {# point} other {# points}} · {slots, plural, one {# person} other {# people}} · due {due}",
+    "line": "{points, plural, one {# point} other {# points}} · {slots, plural, one {# person} other {# people}} · {claims, plural, one {# claim} other {# claims}} · due {due}",
     "left": {
       "days": "{days} d {hours} h",
       "hours": "{hours} h {minutes} min",
@@ -586,6 +607,56 @@
     "reason": "Reason",
     "cancelReasonHelp": "Every member can see it",
     "copy": "Copy as new task",
-    "keep": "Keep it"
+    "keep": "Keep it",
+    "claim": "Claim this task",
+    "claimed": "Claimed",
+    "withdraw": "Withdraw claim",
+    "withdrawn": "Claim withdrawn",
+    "mine": {
+      "claimed": "You have claimed this",
+      "claimedHelp": "An officer confirms who does it once claims close. Until then you can withdraw; claiming again counts from the new time.",
+      "waiting": "Claims have closed",
+      "waitingHelp": "Waiting for an officer to confirm who does it.",
+      "selected": "You were chosen; you can start",
+      "selectedHelp": "Take a photo before you start. You will need before and after photos when you are done.",
+      "notSelected": "You were not chosen this time",
+      "notSelectedHelp": "You can claim another task right away."
+    },
+    "me": "You",
+    "people": "Doing it",
+    "personLine": "{source, select, direct {Assigned by an officer · } other {}}clears {points, plural, one {# point} other {# points}}",
+    "nameJoin": ", ",
+    "notSelected": "Claimed but not chosen: {names}",
+    "assignment": {
+      "active": "In progress",
+      "submitted": "Handed in",
+      "done": "Done",
+      "missed": "Missed",
+      "cancelled": "Cancelled"
+    },
+    "claims": "Claimed by",
+    "claimsHelp": "Once claims close, the most outstanding points go first, then the earliest claim. Only general points count.",
+    "rankedHelp": "Most outstanding general points first, then the earliest claim. Takes effect once an officer confirms.",
+    "claimsEmpty": "Nobody has claimed it yet",
+    "claimLine": "Claimed {time} · {points} outstanding",
+    "willDo": "Chosen",
+    "skipped": {
+      "inactive": "Inactive, passed over",
+      "no_points": "No points to clear, passed over"
+    },
+    "assign": "Confirm people",
+    "assignTitle": "Confirm who does it",
+    "assignConfirm": "Confirm {count, plural, one {# person} other {# people}}",
+    "assigned": "People confirmed",
+    "selectedTitle": "Chosen from the claims ({count} of {slots})",
+    "selectedEmpty": "Nobody was chosen",
+    "clears": "Clears {points} of {outstanding} outstanding",
+    "directTitle": "Assign directly",
+    "placesLeft": "{count, plural, one {# place left} other {# places left}}",
+    "directHelp": "Members with outstanding general points and no task on hand.",
+    "directEmpty": "Nobody can be assigned right now. Take fewer people, or cancel the task.",
+    "fewerSlots": "Stop looking: take {count, plural, one {# person} other {# people}} instead",
+    "assignHelp": "This schedules a penalty for each person. Points are fixed as of now and not worked out again.",
+    "dueBeforeAssigned": "The due time passed before anyone was confirmed. Cancel this task, then copy it into a new one."
   }
 }

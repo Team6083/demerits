@@ -74,3 +74,60 @@ export function timeLeft(until: string | Date, now: Date): { days: number; hours
   const total = Math.ceil(ms / 60_000);
   return { days: Math.floor(total / 1440), hours: Math.floor((total % 1440) / 60), minutes: total % 60 };
 }
+
+// ---- Claiming ----
+
+export type AssignmentStatus = "active" | "submitted" | "done" | "missed" | "cancelled";
+
+/** Why someone cannot claim a task. */
+export type ClaimBlock = "not_linked" | "inactive" | "closed" | "claimed" | "busy" | "safety_only" | "no_points";
+
+/** Whether someone may claim a task: null when they may, or the reason to show them. */
+export function claimBlock(input: {
+  /** The member their account is linked to, if any, with their outstanding points. */
+  member: { active: boolean; general: number; safety: number } | null;
+  phase: TaskPhase;
+  /** The task they already claimed or are doing: "this" one or an "other". */
+  holding: "this" | "other" | null;
+}): ClaimBlock | null {
+  const { member, phase, holding } = input;
+  if (phase !== "claimable") return "closed";
+  if (!member) return "not_linked";
+  if (!member.active) return "inactive";
+  if (holding) return holding === "this" ? "claimed" : "busy";
+  // Tasks only clear general points; safety points need the safety course.
+  if (member.general <= 0) return member.safety > 0 ? "safety_only" : "no_points";
+  return null;
+}
+
+export type Claimant = {
+  memberId: string;
+  claimedAt: Date;
+  /** Outstanding general points now. */
+  points: number;
+  active: boolean;
+};
+
+export type RankedClaim = Claimant & {
+  /** From 1; null when they are passed over. */
+  rank: number | null;
+  selected: boolean;
+  skipped: "inactive" | "no_points" | null;
+};
+
+/** The order claimants are chosen in: most outstanding points first, then whoever claimed first. */
+export function rankClaims(claims: Claimant[], slots: number): RankedClaim[] {
+  const skip = (c: Claimant) => (!c.active ? "inactive" as const : c.points <= 0 ? "no_points" as const : null);
+  const byRank = (a: Claimant, b: Claimant) => b.points - a.points || a.claimedAt.getTime() - b.claimedAt.getTime() || a.memberId.localeCompare(b.memberId);
+  const eligible = claims.filter((c) => !skip(c)).sort(byRank);
+  const passedOver = claims.filter((c) => skip(c)).sort(byRank);
+  return [
+    ...eligible.map((c, i) => ({ ...c, rank: i + 1, selected: i < slots, skipped: null })),
+    ...passedOver.map((c) => ({ ...c, rank: null, selected: false, skipped: skip(c) })),
+  ];
+}
+
+/** Points a task clears for someone: never more than they have outstanding. */
+export function pointsToClear(taskPoints: number, outstanding: number): number {
+  return Math.min(taskPoints, outstanding);
+}

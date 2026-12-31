@@ -28,16 +28,30 @@ export function PublishButton({ rules, timeZone }: { rules: TaskRules; timeZone:
 
 const ACTIVE = ["claimable", "waiting", "assigned"] as const;
 
-export default function TasksPanel({ active, finished, now: serverNow }: { active: TaskDTO[]; finished: TaskDTO[]; now: string }) {
+export default function TasksPanel(props: {
+  active: TaskDTO[];
+  finished: TaskDTO[];
+  /** The task the viewer has claimed or is doing: shown first. */
+  mine: string | null;
+  now: string;
+}) {
+  const { active, finished, mine, now: serverNow } = props;
   const t = useTranslations("Tasks");
   const now = useNow(serverNow);
   const phased = active.map((task) => ({ task, phase: taskPhase(task, now) }));
+  const held = phased.filter((p) => p.task.id === mine);
 
   return (
     <Stack gap={8}>
       {active.length === 0 && <EmptyState icon={<LuBrush />} title={t("empty")} description={t("emptyDescription")} />}
+      {held.length > 0 && (
+        <Stack gap={4}>
+          <TitleBar level={2} title={t("sections.mine")} />
+          <TaskGrid tasks={held} now={now} />
+        </Stack>
+      )}
       {ACTIVE.map((phase) => {
-        const tasks = phased.filter((p) => p.phase === phase);
+        const tasks = phased.filter((p) => p.phase === phase && p.task.id !== mine);
         return tasks.length > 0 && (
           <Stack key={phase} gap={4}>
             <TitleBar level={2} title={t(`sections.${phase}`)} />
@@ -70,7 +84,7 @@ function TaskGrid({ tasks, now }: { tasks: { task: TaskDTO; phase: TaskPhase }[]
                 <LinkOverlay asChild fontWeight="semibold" overflowWrap="anywhere">
                   <NextLink href={`/tasks/${task.id}`}>{task.title}</NextLink>
                 </LinkOverlay>
-                <Text textStyle="sm" color="fg.muted">{t("line", { points: task.points, slots: task.slots, due: dates.dateTime(task.dueAt) })}</Text>
+                <Text textStyle="sm" color="fg.muted">{t("line", { points: task.points, claims: task.claimCount, slots: task.slots, due: dates.dateTime(task.dueAt) })}</Text>
                 <HStack mt="auto" wrap="wrap">
                   <PhaseBadge phase={phase} />
                   {claimLeft && <Text textStyle="sm">{t("claimsLeft", { left: claimLeft })}</Text>}

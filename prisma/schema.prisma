@@ -82,6 +82,8 @@ model Penalty {
   category     String   @default("general")
   completed    Boolean  @default(false)
   note         String?
+  // The task it comes from (model Task): changed from there only.
+  taskId       String?  @db.ObjectId
 
   @@index([memberId])
   @@index([scheduledOn])
@@ -192,6 +194,11 @@ model Task {
   dueAt         DateTime
   // open | assigned | closed | cancelled. An open task takes claims until claimsCloseAt.
   status        String   @default("open")
+  // How many claims it has. Every claim and withdrawal writes it, so one cannot slip past the task being assigned
+  // or cancelled at the same moment.
+  claimCount    Int      @default(0)
+  // When the people were confirmed, which is when they may start.
+  assignedAt    DateTime?
   cancelReason  String?
   createdBy     String
 
@@ -233,4 +240,54 @@ model AuditEntry {
 
   @@index([objectType, objectId])
   @@index([at])
+}
+
+// A member asking to do a task. One per member and task: claiming again after withdrawing takes a new time.
+model TaskClaim {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  taskId    String   @db.ObjectId
+  memberId  String   @db.ObjectId
+  claimedAt DateTime
+  // pending | selected | not_selected | withdrawn
+  status    String   @default("pending")
+
+  @@unique([taskId, memberId])
+  @@index([memberId])
+}
+
+// One person doing a task. Each one hands in and is checked separately.
+model TaskAssignment {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  version   Int      @default(1)
+
+  taskId              String   @db.ObjectId
+  memberId            String   @db.ObjectId
+  // claim | direct (an officer picked them because nobody claimed the place)
+  source              String
+  // Points it clears: the task's, but no more than the member had outstanding when assigned.
+  points              Int
+  outstandingAtAssign Int
+  dueAt               DateTime
+  // active | submitted | done | missed | cancelled
+  status              String   @default("active")
+  // The penalty that holds the points until it is done.
+  penaltyId           String?  @db.ObjectId
+
+  @@index([taskId])
+  @@index([memberId])
+}
+
+// The one task a member has claimed or is doing. The id is the member's, so the database itself keeps anyone from
+// holding two, also when two requests arrive at once.
+model TaskHold {
+  id        String   @id @map("_id") @db.ObjectId
+  createdAt DateTime @default(now())
+  taskId    String   @db.ObjectId
+
+  @@index([taskId])
 }

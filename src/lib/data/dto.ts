@@ -9,7 +9,7 @@ export type ViolationDTO = Pick<Violation, "id" | "version" | "number" | "member
   category: PointCategory;
   occurredAt: string;
 };
-export type PenaltyDTO = Pick<Penalty, "id" | "version" | "number" | "memberId" | "supervisorId" | "task" | "points" | "completed" | "note"> & {
+export type PenaltyDTO = Pick<Penalty, "id" | "version" | "number" | "memberId" | "supervisorId" | "task" | "points" | "completed" | "note" | "taskId"> & {
   category: PointCategory;
   scheduledOn: string;
 };
@@ -32,6 +32,7 @@ export const toPenaltyDTO = (p: Penalty): PenaltyDTO => ({
   category: toPointCategory(p.category),
   completed: p.completed,
   note: p.note,
+  taskId: p.taskId,
   scheduledOn: p.scheduledOn.toISOString(),
 });
 
@@ -55,7 +56,7 @@ export type AuditDTO = Pick<AuditEntry, "id" | "actor" | "action" | "objectType"
   subject: { number?: number; name?: string; gone: boolean };
 };
 
-export type TaskDTO = Pick<Task, "id" | "version" | "number" | "title" | "description" | "standard" | "points" | "slots" | "cancelReason"> & {
+export type TaskDTO = Pick<Task, "id" | "version" | "number" | "title" | "description" | "standard" | "points" | "slots" | "claimCount" | "cancelReason"> & {
   publishedAt: string;
   claimsCloseAt: string;
   dueAt: string;
@@ -71,6 +72,7 @@ export const toTaskDTO = (t: Task): TaskDTO => ({
   standard: t.standard,
   points: t.points,
   slots: t.slots,
+  claimCount: t.claimCount,
   cancelReason: t.cancelReason,
   publishedAt: t.publishedAt.toISOString(),
   claimsCloseAt: t.claimsCloseAt.toISOString(),
