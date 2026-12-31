@@ -25,6 +25,17 @@ export function currentSeason<T extends { startsOn: Date }>(ranges: SeasonRange<
   return started.at(-1) ?? ranges[0] ?? null;
 }
 
+/**
+ * Whether adding a season, or moving `except` to a new start, would put any of the dates into another season than it
+ * is in now.
+ */
+export function movesToAnotherSeason<T extends { id: string; startsOn: Date }>(seasons: T[], startsOn: Date, except: string | undefined, dates: Date[]): boolean {
+  if (seasons.length === 0) return false;
+  const before = seasonRanges<{ id: string; startsOn: Date }>(seasons);
+  const after = seasonRanges([...seasons.filter((s) => s.id !== except), { id: except ?? "new", startsOn }]);
+  return dates.some((date) => currentSeason(before, date)?.id !== currentSeason(after, date)?.id);
+}
+
 /** The season someone asked for, or the current one when they asked for none or for one that no longer exists. */
 export function pickSeason<T extends { id: string; startsOn: Date }>(
   ranges: SeasonRange<T>[],

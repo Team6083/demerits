@@ -146,6 +146,82 @@ describe.skipIf(!hasTestDatabase)("handing in and results", () => {
     expect(again.ok && await tasks.claimTask(again.data.id, alex)).toMatchObject({ ok: true });
   });
 
+  it("does not take work handed in on time as missed", async () => {
+    const alex = await member("alex");
+    const id = await doing(alex);
+    await handIn(id, alex);
+    const { id: partId } = await part(id, alex);
+    const due = (at: Date, submittedAt: Date) => prisma.taskAssignment.update({ where: { id: partId }, data: { dueAt: at, submittedAt } });
+    await due(later(-1), later(-24));
+    expect(await miss(id, alex)).toMatchObject({ code: "version_conflict" });
+    expect((await part(id, alex)).status).toBe("submitted");
+    await due(later(-1), later(-0.5));
+    expect(await miss(id, alex)).toMatchObject({ ok: true });
+  });
+
+  it("undoes a missed part: the violation goes and the part is as before", async () => {
+    const alex = await member("alex");
+    const first = await doing(alex);
+    await overdue(first);
+    await miss(first, alex);
+    const id = await doing(alex);
+    await overdue(id);
+    await handIn(id, alex);
+    await miss(id, alex);
+    expect(await outstanding(alex)).toBe(6);
+
+    let a = await part(id, alex);
+    expect(await tasks.undoMissed(a.id, a.version, alex)).toMatchObject({ code: "own_task" });
+    expect(await tasks.undoMissed(a.id, a.version, officer)).toMatchObject({ ok: true });
+    a = await part(id, alex);
+    expect(a).toMatchObject({ status: "submitted", points: 2, violationId: null, resolvedBy: null, resolvedAt: null });
+    expect(await prisma.violation.count({ where: { taskId: id } })).toBe(0);
+    expect(await outstanding(alex)).toBe(3);
+    expect((await tasks.getTask(id))?.status).toBe("assigned");
+    expect((await prisma.taskHold.findFirstOrThrow()).taskId).toBe(id);
+    expect(await prisma.auditEntry.count({ where: { objectType: "violation", action: "delete" } })).toBe(1);
+
+    expect(await tasks.confirmWork(a.id, a.version, officer)).toMatchObject({ ok: true });
+    expect((await tasks.getTask(id))?.status).toBe("closed");
+    expect(await outstanding(alex)).toBe(3);
+  });
+
+  it("undoes a missed part only while the member has no other task, and never covers more than is owed", async () => {
+    const alex = await member("alex", 2);
+    const id = await doing(alex);
+    await overdue(id);
+    await miss(id, alex);
+    const undo = async () => {
+      const a = await part(id, alex);
+      return tasks.undoMissed(a.id, a.version, officer);
+    };
+    const again = await tasks.publishTask({ title: "Sweep", description: null, standard: "No dust left", points: 1, slots: 1, dueAt: later(48) }, { republishedFrom: id }, "casey");
+    if (!again.ok) throw new Error(again.code);
+    await tasks.claimTask(again.data.id, alex);
+    expect(await undo()).toMatchObject({ code: "member_busy" });
+    expect((await part(id, alex)).status).toBe("missed");
+    await tasks.withdrawClaim(again.data.id, alex);
+
+    await prisma.penalty.create({ data: { number: 90, memberId: alex.memberId, scheduledOn: later(-2), task: "Course", points: 1, category: "general", completed: true } });
+    expect(await undo()).toMatchObject({ ok: true });
+    expect(await part(id, alex)).toMatchObject({ status: "active", points: 1 });
+    expect(await outstanding(alex)).toBe(0);
+  });
+
+  it("cancels a missed part that is undone after the task was cancelled", async () => {
+    const [alex, blair] = [await member("alex"), await member("blair")];
+    const id = await doing(alex, blair);
+    await overdue(id);
+    await miss(id, alex);
+    await tasks.cancelTask(id, (await tasks.getTask(id))!.version, "Room is closed", officer);
+    const a = await part(id, alex);
+    expect(await tasks.undoMissed(a.id, a.version, officer)).toMatchObject({ ok: true });
+    expect(await part(id, alex)).toMatchObject({ status: "cancelled", resolveNote: "Room is closed", violationId: null });
+    expect(await tasks.missedInSeason(prisma, alex.memberId, new Date())).toBe(0);
+    expect((await tasks.getTask(id))?.status).toBe("cancelled");
+    expect(await prisma.taskHold.count()).toBe(0);
+  });
+
   it("does not count a missed task from another season", async () => {
     const alex = await member("alex");
     const first = await doing(alex);

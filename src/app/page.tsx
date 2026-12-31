@@ -10,6 +10,7 @@ import SeasonPicker from "@/components/records/SeasonPicker";
 import SummaryPanel from "@/components/records/SummaryPanel";
 import { loadAccountLink, loadAdminReminders, loadPenaltyReminders, loadRecords } from "@/lib/data/page-data";
 import { loadMemberTaskReminders, loadOfficerTaskReminders } from "@/lib/data/task-reminders";
+import { owedPoints } from "@/lib/summary";
 
 export default async function OverviewPage() {
   const gate = await pageViewer();
@@ -37,7 +38,7 @@ export default async function OverviewPage() {
       <OverviewReminders
         link={link}
         showUnlinked={!viewer.canEdit}
-        points={mine && data.isCurrentSeason ? mine.outstandingPoints : null}
+        points={mine && data.isCurrentSeason ? owedPoints(mine) : null}
         safetyPoints={mine && data.isCurrentSeason ? mine.safety.outstandingPoints : 0}
         settings={data.settings}
         penalties={myId ? await loadPenaltyReminders(myId) : []}

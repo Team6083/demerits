@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { currentSeason, dateFilter, pickSeason, seasonRanges } from "./seasons";
+import { currentSeason, dateFilter, movesToAnotherSeason, pickSeason, seasonRanges } from "./seasons";
 
 const s2027 = { id: "a", name: "2027", startsOn: new Date("2026-08-01T00:00:00Z") };
 const s2028 = { id: "b", name: "2028", startsOn: new Date("2027-08-01T00:00:00Z") };
@@ -48,5 +48,23 @@ describe("dateFilter", () => {
     expect(dateFilter(first)).toEqual({ lt: s2028.startsOn });
     expect(dateFilter(second)).toEqual({ gte: s2028.startsOn });
     expect(dateFilter(null)).toEqual({});
+  });
+});
+
+describe("movesToAnotherSeason", () => {
+  const due = [new Date("2027-01-10T00:00:00Z")];
+  const moves = (startsOn: string, except?: string) => movesToAnotherSeason([s2027, s2028], new Date(startsOn), except, due);
+
+  it("tells when a date falls into a season that is added or moved", () => {
+    expect(moves("2027-01-01T00:00:00Z")).toBe(true);
+    expect(moves("2027-01-01T00:00:00Z", s2028.id)).toBe(true);
+    expect(moves("2027-02-01T00:00:00Z")).toBe(false);
+    expect(moves("2027-02-01T00:00:00Z", s2028.id)).toBe(false);
+  });
+
+  it("allows the first season, which takes everything, and changes elsewhere", () => {
+    expect(movesToAnotherSeason([], new Date("2027-01-01T00:00:00Z"), undefined, due)).toBe(false);
+    expect(moves("2026-09-01T00:00:00Z", s2027.id)).toBe(false);
+    expect(movesToAnotherSeason([s2027], new Date("2027-01-01T00:00:00Z"), undefined, [])).toBe(false);
   });
 });

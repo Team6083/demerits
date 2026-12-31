@@ -57,7 +57,8 @@ Members clear general points by doing tasks:
 7. When someone does not finish in time, an officer marks it, and their points are outstanding again. The first time in
    a season adds nothing; from the second on, each one adds a violation of 1 point dated when the task was due. The form
    to publish the task again opens, for as many people as did not finish. With a good reason the officer cancels that
-   person's part instead, which does not count.
+   person's part instead, which does not count. Work handed in on time is never missed, also when it is checked later.
+   A part marked by mistake can be undone, as long as the member has no other task on hand by then.
 
 General points that have had no penalty for more than four weeks are for an officer to assign a task for directly:
 those members are listed on the overview and come first when picking people. Penalties cover the oldest violations
@@ -138,7 +139,7 @@ One-off jobs run from the same image as the app, with the same settings:
 
 | Job | Command | When |
 | --- | --- | --- |
-| Prepare the database | `node dist/setup-db.cjs` | Once per database before first use, and for every release **before** the new version starts (with the new image): creates the indexes and fills in new fields, which the new version needs and the old one ignores. Safe to run again. |
+| Prepare the database | `node dist/setup-db.cjs` | Once per database before first use, and for every release **before** the new version starts (with the new image): creates the indexes and fills in new fields, which the new version needs and the old one ignores. Run it **once more after the old version has stopped**, for the records it added in between. Safe to run again. |
 | Import the spreadsheet | `node dist/import-xlsx.cjs <file.xlsx> [--dry-run] [--replace]` | Once, to move from the spreadsheet. |
 | Sync teams from Keycloak | `node dist/sync-teams.cjs` | On a schedule (e.g. a nightly CronJob) when `TEAM_SYNC_RULES` is set, so people who stopped signing in follow their groups too. Needs `TEAM_SYNC_CLIENT_ID` / `TEAM_SYNC_CLIENT_SECRET`; see [docs/keycloak.md](docs/keycloak.md#scheduled-sync). |
 

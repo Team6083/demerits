@@ -2,12 +2,12 @@
 // leaves an audit entry. Callers check permissions first (src/lib/session.ts).
 
 import type { Prisma } from "@/generated/prisma";
-import { type ActionResult, fail, ok } from "../action-result";
+import { type ActionFailure, type ActionResult, fail, ok } from "../action-result";
 import { diffChanges } from "../audit";
 import type { PointCategory } from "../categories";
 import prisma from "../prisma";
 import { DEFAULT_SETTINGS } from "../reminders";
-import { currentSeason, dateFilter, seasonRanges } from "../seasons";
+import { currentSeason, dateFilter, movesToAnotherSeason, seasonRanges } from "../seasons";
 import { pointsOf } from "../summary";
 import { DEFAULT_TASK_RULES } from "../tasks";
 import { type ChoiceKind, type MemberInput, type NewViolationsInput, type PenaltyInput, type SeasonInput, type SettingsInput, TASK_RULE_RANGES, type ViolationInput } from "../validation";
@@ -151,6 +151,8 @@ export async function updateVersioned<T extends { id: string; version: number }>
   fields: readonly string[],
   actor: string,
   write: (tx: Prisma.TransactionClient) => Promise<{ count: number }>,
+  /** What has to hold when it is written; checked in the same transaction. */
+  check?: (tx: Prisma.TransactionClient) => Promise<ActionFailure | null>,
 ): Promise<ActionResult> {
   if (!before) return fail("not_found");
   if (before.version !== version) return fail("version_conflict");
@@ -159,7 +161,9 @@ export async function updateVersioned<T extends { id: string; version: number }>
   // Nothing changed: no write, no new version, no audit entry.
   if (changes.length === 0) return ok();
 
-  return prisma.$transaction(async (tx) => {
+  return transact(async (tx) => {
+    const problem = await check?.(tx);
+    if (problem) return problem;
     const { count } = await write(tx);
     if (count === 0) return fail("version_conflict");
     await audit(tx, { actor, action: "update", objectType, objectId: before.id, changes });
@@ -292,8 +296,8 @@ export async function deleteViolation(id: string, version: number, actor: string
 
 /**
  * One member's points by category in the season `date` falls in, `exceptPenalty` left out. Read inside the
- * transaction that adds the penalty: adding one also takes the next number, so two at once collide and the second
- * runs again with the first one counted.
+ * transaction that writes the penalty: adding one takes the next number and changing one goes through
+ * holdPenaltyNumbers, so two at once collide and the second runs again with the first one counted.
  */
 export async function pointsInSeason(tx: Prisma.TransactionClient, memberId: string, date: Date, exceptPenalty?: string) {
   const range = dateFilter(currentSeason(seasonRanges(await tx.season.findMany()), date));
@@ -303,6 +307,15 @@ export async function pointsInSeason(tx: Prisma.TransactionClient, memberId: str
     select: { points: true, category: true, completed: true },
   });
   return pointsOf(violations, penalties);
+}
+
+/**
+ * Writes the counter penalties take their number from without taking one, so that changing a penalty collides with
+ * another one being added or changed at the same time.
+ */
+async function holdPenaltyNumbers(tx: Prisma.TransactionClient) {
+  const heldAt = new Date();
+  await tx.counter.upsert({ where: { id: "penalty" }, create: { id: "penalty", value: 0, heldAt }, update: { heldAt } });
 }
 
 type Covers = { memberId: string; scheduledOn: Date; points: number; category: PointCategory };
@@ -346,10 +359,13 @@ export async function updatePenalty(id: string, version: number, input: PenaltyI
   // Penalties from before the limit may be above it: they can still be edited, just not made to cover more.
   const coversMore = before && (input.points > before.points || input.memberId !== before.memberId || input.category !== before.category
     || input.scheduledOn.getTime() !== before.scheduledOn.getTime());
-  if (coversMore && fields.length === 0 && await exceedsOutstanding(prisma, input, id)) fields.push(...TOO_MANY_POINTS);
   if (before && fields.length > 0) return fail("invalid_request", { fields });
   return updateVersioned("penalty", before, version, input, PENALTY_FIELDS, actor, (tx) =>
-    tx.penalty.updateMany({ where: { id, version }, data: { ...input, version: { increment: 1 } } }));
+    tx.penalty.updateMany({ where: { id, version }, data: { ...input, version: { increment: 1 } } }), async (tx) => {
+    if (!coversMore) return null;
+    await holdPenaltyNumbers(tx);
+    return await exceedsOutstanding(tx, input, id) ? fail("invalid_request", { fields: TOO_MANY_POINTS }) : null;
+  });
 }
 
 /** Marks a penalty done or not done, keeping every other field. */
@@ -418,15 +434,22 @@ export async function deleteChoice(id: string, actor: string): Promise<ActionRes
 
 // ---- Seasons ----
 
-/** Name and start day must each be unique; `except` is the season being edited. */
+/**
+ * Name and start day must each be unique, and no task still going on may end up in another season: its points would
+ * be cleared there, not where they were added. `except` is the season being edited.
+ */
 async function seasonConflicts(input: SeasonInput, except?: string) {
-  const [byName, byStart] = await Promise.all([
+  const [seasons, open, going, byName, byStart] = await Promise.all([
+    listSeasons(),
+    prisma.task.findMany({ where: { status: "open" }, select: { dueAt: true } }),
+    prisma.taskAssignment.findMany({ where: { status: { in: ["active", "submitted"] } }, select: { dueAt: true } }),
     prisma.season.findUnique({ where: { name: input.name } }),
     prisma.season.findUnique({ where: { startsOn: input.startsOn } }),
   ]);
   return [
     ...(byName && byName.id !== except ? [{ field: "name", code: "duplicate" }] : []),
-    ...(byStart && byStart.id !== except ? [{ field: "startsOn", code: "duplicate" }] : []),
+    ...(byStart && byStart.id !== except ? [{ field: "startsOn", code: "duplicate" }]
+      : movesToAnotherSeason(seasons, input.startsOn, except, [...open, ...going].map((t) => t.dueAt)) ? [{ field: "startsOn", code: "splits_task" }] : []),
   ];
 }
 

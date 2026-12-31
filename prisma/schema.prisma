@@ -230,8 +230,10 @@ model Choice {
 
 // Next sequence number per object type ("violation", "penalty", "report", "task").
 model Counter {
-  id    String @id @map("_id")
-  value Int
+  id     String    @id @map("_id")
+  value  Int
+  // Written instead of `value` by changes that must not happen at the same time as a new number is taken.
+  heldAt DateTime?
 }
 
 // Who changed what, with the standard audit fields.
@@ -287,6 +289,7 @@ model TaskAssignment {
   penaltyId           String?   @db.ObjectId
   // The Slack message with the before and after photos.
   evidenceUrl         String?
+  // When it was handed in; empty again while it has to be done over.
   submittedAt         DateTime?
   // Why an officer sent it back last.
   returnNote          String?

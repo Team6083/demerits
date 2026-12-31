@@ -141,6 +141,27 @@ describe.skipIf(!hasTestDatabase)("claiming and assigning", () => {
     expect((await tasks.getTask(other))?.slots).toBe(1);
   });
 
+  it("keeps a task and its points in one season", async () => {
+    const [alex, id] = [await member("alex", 3), await publish()];
+    await tasks.claimTask(id, alex);
+    await closeClaims(id);
+    const splits = { ok: false, code: "invalid_request", fields: [{ field: "startsOn", code: "splits_task" }] };
+    const next = (hours: number) => records.createSeason({ name: "2028", startsOn: later(hours) }, "casey");
+    expect(await next(24)).toEqual(splits);
+    const added = await next(72);
+    const moved = () => records.updateSeason(added.ok ? added.data.id : "", 1, { name: "2028", startsOn: later(24) }, "casey");
+    expect(await moved()).toEqual(splits);
+
+    // One that got in anyway, at the same moment the task was published.
+    const { id: slipped } = await prisma.season.create({ data: { name: "2027b", startsOn: later(12) } });
+    expect(await assign(id, ids(alex))).toMatchObject({ code: "task_outside_season" });
+    expect(await prisma.penalty.count()).toBe(0);
+    await prisma.season.delete({ where: { id: slipped } });
+
+    expect(await assign(id, ids(alex))).toMatchObject({ ok: true });
+    expect(await moved()).toEqual(splits);
+  });
+
   it("is confirmed once when two officers do it at once", async () => {
     const [alex, id] = [await member("alex", 3), await publish()];
     await tasks.claimTask(id, alex);

@@ -13,7 +13,7 @@ import PointStats, { outstandingPalette } from "@/components/records/PointStats"
 import type { ChoiceDTO, MemberDTO } from "@/lib/data/dto";
 import { pointLevel, type ReminderSettings } from "@/lib/reminders";
 import type { MemberSummary } from "@/lib/summary";
-import { totalsOf } from "@/lib/summary";
+import { owedPoints, totalsOf } from "@/lib/summary";
 import { type Owed, PenaltyDialog } from "./dialogs";
 
 /**
@@ -57,16 +57,16 @@ export default function SummaryPanel({ rows, settings, schedule }: { rows: Membe
     && matchesSearch(search, r.name, r.group, r.position, ...r.teams)
     && (!group || r.group === group)
     && (!team || r.teams.includes(team))
-    && (!warnedOnly || r.outstandingPoints >= settings.warnPoints));
+    && (!warnedOnly || owedPoints(r) >= settings.warnPoints));
   const totals = totalsOf(filtered);
   const activeCount = [group, team, warnedOnly, showInactive].filter(Boolean).length;
 
-  const owing = filtered.filter((r) => r.outstandingPoints > 0);
+  const owing = filtered.filter((r) => owedPoints(r) > 0);
   const canFold = owing.length > 0 && owing.length < filtered.length && !search.trim();
   const folded = canFold && !showAll;
   const shown = folded ? owing : filtered;
 
-  const scheduleButton = (r: MemberSummary) => schedule && r.outstandingPoints > 0 && (
+  const scheduleButton = (r: MemberSummary) => schedule && owedPoints(r) > 0 && (
     <Button size="xs" variant="outline" onClick={() => setScheduling(r)}><LuCalendarPlus />{t("schedule")}</Button>
   );
 
