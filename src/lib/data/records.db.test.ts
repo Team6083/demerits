@@ -45,6 +45,15 @@ describe.skipIf(!hasTestDatabase)("penalty limit", () => {
     expect(await prisma.penalty.count()).toBe(2);
   });
 
+  it("holds when one is raised while another is added", async () => {
+    for (let round = 0; round < 5; round++) {
+      await prisma.penalty.deleteMany();
+      const { id } = await prisma.penalty.create({ data: { ...penalty(), number: 99 } });
+      const results = await Promise.all([records.updatePenalty(id, 1, penalty({ points: 2 }), "test"), records.createPenalty(penalty(), "test")]);
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+    }
+  });
+
   it("leaves penalties already above it editable, but not to cover more", async () => {
     const old = await prisma.penalty.create({ data: { ...penalty({ points: 6 }), number: 99 } });
     expect(await records.updatePenalty(old.id, 1, penalty({ points: 7 }), "test")).toEqual(refused);
