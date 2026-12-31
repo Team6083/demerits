@@ -85,7 +85,8 @@
       "task_overdue": "This task is past its due time, so nobody can be assigned any more. Cancel it and publish it again.",
       "managed_by_task": "This record comes from a task. Change it on the task's page.",
       "own_task": "You cannot decide about your own task. Ask another officer.",
-      "task_outside_season": "This task is due in the next season, so nobody can be assigned to it. Cancel it and publish it again."
+      "task_outside_season": "This task is due in the next season, so nobody can be assigned to it. Cancel it and publish it again.",
+      "member_busy": "This member has another task on hand by now. Undo this once that one has a result or they withdraw the claim."
     },
     "blocked_by_dependency": "This member cannot be deleted while {list} still name them. Mark them inactive instead.",
     "blockers": {
@@ -722,7 +723,12 @@
       "cancel": "Cancel this person",
       "cancelTitle": "Cancel {name}''s part",
       "cancelHelp": "For a good reason. Their points are outstanding again, and it does not count as missed. Only they and officers see the reason.",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "undo": "Undo not done",
+      "undoTitle": "Undo that {name} did not finish?",
+      "undoMessage": "The violation it added is deleted, the points are set aside again, and you can decide once more. Points added for tasks missed later are not worked out again.",
+      "undoRepublished": " This task was published again as No. {numbers}; cancel that one if it is not needed.",
+      "undone": "Undone"
     }
   }
 }

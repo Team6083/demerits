@@ -120,6 +120,10 @@ export async function markMissedAction(id: string, version: number) {
   return officerAction("markMissed", async (officer) => (!isId(id) ? fail("not_found") : isVersion(version) ? tasks.markMissed(id, version, officer) : badVersion()));
 }
 
+export async function undoMissedAction(id: string, version: number) {
+  return officerAction("undoMissed", async (officer) => (!isId(id) ? fail("not_found") : isVersion(version) ? tasks.undoMissed(id, version, officer) : badVersion()));
+}
+
 export async function cancelAssignmentAction(id: string, version: number, input: Input) {
   return officerAction("cancelAssignment", async (officer) => {
     if (!isId(id)) return fail("not_found");

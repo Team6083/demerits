@@ -5,14 +5,14 @@ import { useTranslations } from "next-intl";
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { toaster } from "@team6083/ui";
 
-import { cancelAssignmentAction, confirmWorkAction, markMissedAction, returnWorkAction, submitWorkAction } from "@/app/task-actions";
+import { cancelAssignmentAction, confirmWorkAction, markMissedAction, returnWorkAction, submitWorkAction, undoMissedAction } from "@/app/task-actions";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { formText, NoteField, TextField } from "@/components/common/fields";
 import FormDialog from "@/components/common/FormDialog";
 import type { AssignmentRow } from "@/lib/data/task-data";
 import { ReasonDialog } from "./dialogs";
 
-export type Decision = "confirm" | "return" | "missed" | "cancel";
+export type Decision = "confirm" | "return" | "missed" | "cancel" | "undo";
 
 /** What an officer can decide about one person's part. Their own part takes another officer. */
 export function ResultActions({ assignment: a, mine, now, onPick }: {
@@ -22,21 +22,26 @@ export function ResultActions({ assignment: a, mine, now, onPick }: {
   onPick: (decision: Decision) => void;
 }) {
   const t = useTranslations("Tasks.result");
+  if (a.status === "missed" && !mine) return <HStack><Button size="sm" variant="outline" onClick={() => onPick("undo")}>{t("undo")}</Button></HStack>;
   if (a.status !== "active" && a.status !== "submitted") return null;
+  // Work handed in on time is not missed, also when it is checked after the due time.
+  const canMiss = now > new Date(a.dueAt) && (a.status === "active" || a.late);
   if (mine) return <Text textStyle="sm" color="fg.muted">{t("own")}</Text>;
   return (
     <HStack wrap="wrap">
       {a.status === "submitted" && <Button size="sm" onClick={() => onPick("confirm")}>{t("confirm")}</Button>}
       {a.status === "submitted" && <Button size="sm" variant="outline" onClick={() => onPick("return")}>{t("return")}</Button>}
-      {now > new Date(a.dueAt) && <Button size="sm" variant="outline" colorPalette="red" onClick={() => onPick("missed")}>{t("missed")}</Button>}
+      {canMiss && <Button size="sm" variant="outline" colorPalette="red" onClick={() => onPick("missed")}>{t("missed")}</Button>}
       <Button size="sm" variant="ghost" onClick={() => onPick("cancel")}>{t("cancel")}</Button>
     </HStack>
   );
 }
 
-export function ResultDialog({ decision, assignment: a, now, onClose, onMissed }: {
+export function ResultDialog({ decision, assignment: a, republishedAs, now, onClose, onMissed }: {
   decision: Decision;
   assignment: AssignmentRow;
+  /** Numbers of the tasks that repeat this one. */
+  republishedAs: number[];
   now: Date;
   onClose: () => void;
   /** After marking someone's part missed, in place of closing: the task goes out again. */
@@ -59,6 +64,12 @@ export function ResultDialog({ decision, assignment: a, now, onClose, onMissed }
         <ConfirmDialog open onOpenChange={close} title={t("missedTitle", { name })}
           message={t("missedMessage", { points, nth: a.missed?.nth ?? 1, added: a.missed?.points ?? 0 })}
           confirmLabel={t("missed")} onConfirm={() => markMissedAction(a.id, a.version)} onDone={onMissed} />
+      );
+    case "undo":
+      return (
+        <ConfirmDialog open danger={false} onOpenChange={close} title={t("undoTitle", { name })}
+          message={t("undoMessage") + (republishedAs.length > 0 ? t("undoRepublished", { numbers: republishedAs.join(tasks("nameJoin")) }) : "")}
+          confirmLabel={t("undo")} onConfirm={() => undoMissedAction(a.id, a.version)} onDone={succeeded(t("undone"))} />
       );
     case "cancel":
       return (

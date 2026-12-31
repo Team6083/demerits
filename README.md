@@ -57,7 +57,8 @@ Members clear general points by doing tasks:
 7. When someone does not finish in time, an officer marks it, and their points are outstanding again. The first time in
    a season adds nothing; from the second on, each one adds a violation of 1 point dated when the task was due. The form
    to publish the task again opens, for as many people as did not finish. With a good reason the officer cancels that
-   person's part instead, which does not count.
+   person's part instead, which does not count. Work handed in on time is never missed, also when it is checked later.
+   A part marked by mistake can be undone, as long as the member has no other task on hand by then.
 
 The numbers above are the defaults; admins change them under Rules and reminders. A task keeps the numbers it was
 published with.

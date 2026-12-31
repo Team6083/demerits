@@ -288,6 +288,7 @@ model TaskAssignment {
   penaltyId           String?   @db.ObjectId
   // The Slack message with the before and after photos.
   evidenceUrl         String?
+  // When it was handed in; empty again while it has to be done over.
   submittedAt         DateTime?
   // Why an officer sent it back last.
   returnNote          String?
