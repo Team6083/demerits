@@ -162,6 +162,20 @@ describe.skipIf(!hasTestDatabase)("claiming and assigning", () => {
     expect(await moved()).toEqual(splits);
   });
 
+  it("keeps the violations a task clears in its season when that season is moved", async () => {
+    const [alex, id] = [await member("alex", 3), await publish()];
+    await prisma.season.create({ data: { name: "2026", startsOn: later(-24 * 365) } });
+    const { id: current } = await prisma.season.findUniqueOrThrow({ where: { name: "2027" } });
+    await tasks.claimTask(id, alex);
+    await closeClaims(id);
+    expect(await assign(id, ids(alex))).toMatchObject({ ok: true });
+    const move = (hours: number) => records.updateSeason(current, 1, { name: "2027", startsOn: later(hours) }, "casey");
+    const splits = { ok: false, code: "invalid_request", fields: [{ field: "startsOn", code: "splits_task" }] };
+    expect(await move(24)).toEqual(splits);
+    expect(await move(-24)).toEqual(splits);
+    expect(await move(-24 * 90)).toMatchObject({ ok: true });
+  });
+
   it("is confirmed once when two officers do it at once", async () => {
     const [alex, id] = [await member("alex", 3), await publish()];
     await tasks.claimTask(id, alex);

@@ -26,14 +26,18 @@ export function currentSeason<T extends { startsOn: Date }>(ranges: SeasonRange<
 }
 
 /**
- * Whether adding a season, or moving `except` to a new start, would put any of the dates into another season than it
- * is in now.
+ * Whether adding a season, or moving `except` to a new start, would separate any of the dates from records now in the
+ * same season: by putting the date into another season, or by starting its season later, which leaves the records from
+ * before the new start behind.
  */
-export function movesToAnotherSeason<T extends { id: string; startsOn: Date }>(seasons: T[], startsOn: Date, except: string | undefined, dates: Date[]): boolean {
+export function splitsSeason<T extends { id: string; startsOn: Date }>(seasons: T[], startsOn: Date, except: string | undefined, dates: Date[]): boolean {
   if (seasons.length === 0) return false;
   const before = seasonRanges<{ id: string; startsOn: Date }>(seasons);
   const after = seasonRanges([...seasons.filter((s) => s.id !== except), { id: except ?? "new", startsOn }]);
-  return dates.some((date) => currentSeason(before, date)?.id !== currentSeason(after, date)?.id);
+  return dates.some((date) => {
+    const [was, is] = [currentSeason(before, date), currentSeason(after, date)];
+    return was?.id !== is?.id || (is?.from?.getTime() ?? -Infinity) > (was?.from?.getTime() ?? -Infinity);
+  });
 }
 
 /** The season someone asked for, or the current one when they asked for none or for one that no longer exists. */

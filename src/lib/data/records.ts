@@ -7,7 +7,7 @@ import { diffChanges } from "../audit";
 import type { PointCategory } from "../categories";
 import prisma from "../prisma";
 import { DEFAULT_SETTINGS } from "../reminders";
-import { currentSeason, dateFilter, movesToAnotherSeason, seasonRanges } from "../seasons";
+import { currentSeason, dateFilter, seasonRanges, splitsSeason } from "../seasons";
 import { pointsOf } from "../summary";
 import { DEFAULT_TASK_RULES } from "../tasks";
 import { type ChoiceKind, type MemberInput, type NewViolationsInput, type PenaltyInput, type SeasonInput, type SettingsInput, TASK_RULE_RANGES, type ViolationInput } from "../validation";
@@ -433,8 +433,8 @@ export async function deleteChoice(id: string, actor: string): Promise<ActionRes
 // ---- Seasons ----
 
 /**
- * Name and start day must each be unique, and no task still going on may end up in another season: its points would
- * be cleared there, not where they were added. `except` is the season being edited.
+ * Name and start day must each be unique, and no task still going on may end up in another season than the violations
+ * it clears: its points would be cleared there, not where they were added. `except` is the season being edited.
  */
 async function seasonConflicts(input: SeasonInput, except?: string) {
   const [seasons, open, going, byName, byStart] = await Promise.all([
@@ -447,7 +447,7 @@ async function seasonConflicts(input: SeasonInput, except?: string) {
   return [
     ...(byName && byName.id !== except ? [{ field: "name", code: "duplicate" }] : []),
     ...(byStart && byStart.id !== except ? [{ field: "startsOn", code: "duplicate" }]
-      : movesToAnotherSeason(seasons, input.startsOn, except, [...open, ...going].map((t) => t.dueAt)) ? [{ field: "startsOn", code: "splits_task" }] : []),
+      : splitsSeason(seasons, input.startsOn, except, [...open, ...going].map((t) => t.dueAt)) ? [{ field: "startsOn", code: "splits_task" }] : []),
   ];
 }
 
