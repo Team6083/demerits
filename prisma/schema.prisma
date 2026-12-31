@@ -214,8 +214,10 @@ model Choice {
 
 // Next sequence number per object type ("violation", "penalty", "report", "task").
 model Counter {
-  id    String @id @map("_id")
-  value Int
+  id     String    @id @map("_id")
+  value  Int
+  // Written instead of `value` by changes that must not happen at the same time as a new number is taken.
+  heldAt DateTime?
 }
 
 // Who changed what, with the standard audit fields.
