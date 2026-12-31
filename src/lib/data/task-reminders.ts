@@ -8,7 +8,7 @@ import { dateFilter } from "../seasons";
 import type { AssignmentStatus } from "../tasks";
 import { getSettings } from "./records";
 import { listUnsentSlack, type SlackKind } from "./slack-messages";
-import { membersOwing, outstandingPoints } from "./tasks";
+import { assignableMembers, outstandingPoints } from "./tasks";
 
 export type MyTaskReminder = {
   id: string;
@@ -55,12 +55,12 @@ export type TaskLink = { id: string; title: string };
 /** What waits for an officer. Leaves out their own work, which another officer has to decide about. */
 export async function loadOfficerTaskReminders(memberId: string | null) {
   const now = new Date();
-  const [reports, waiting, going, unsent, owing, settings] = await Promise.all([
+  const [reports, waiting, going, unsent, assignable, settings] = await Promise.all([
     prisma.taskReport.findMany({ where: { status: "pending" }, select: { reviewBy: true } }),
     prisma.task.findMany({ where: { status: "open", claimsCloseAt: { lte: now } }, orderBy: { dueAt: "asc" }, select: { id: true, title: true } }),
     prisma.taskAssignment.findMany({ where: { status: { in: ["active", "submitted"] } }, orderBy: { dueAt: "asc" } }),
     listUnsentSlack(),
-    membersOwing(prisma, now),
+    assignableMembers(prisma, now),
     getSettings(),
   ]);
   const theirs = going.filter((a) => a.memberId !== memberId);
@@ -81,8 +81,8 @@ export async function loadOfficerTaskReminders(memberId: string | null) {
     /** People marked as inactive with a task in progress, which only an officer can cancel. */
     left: { count: left.length, tasks: tasksOf(left) },
     unsent: { count: unsent.length, tasks: tasksOf(unsent), reports: unsent.some((m) => m.kind === ("report_added" satisfies SlackKind)) },
-    /** Members with general points older than the settings allow, whom an officer should assign directly. */
-    longUncleared: { days: settings.unclearedDays, members: owing.filter((m) => m.longUncleared).map((m) => ({ id: m.memberId, name: m.name })) },
+    /** Members with general points older than the settings allow, whom an officer should and can assign directly. */
+    longUncleared: { days: settings.unclearedDays, members: assignable.filter((m) => m.longUncleared).map((m) => ({ id: m.memberId, name: m.name })) },
   };
 }
 

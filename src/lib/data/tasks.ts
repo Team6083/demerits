@@ -494,20 +494,18 @@ export async function rankedClaims(db: Db, task: Task, now: Date): Promise<Ranke
   return rankClaims(claims.map((c) => ({ memberId: c.memberId, claimedAt: c.claimedAt, points: points(c.memberId).general, active: active.has(c.memberId) })), task.slots);
 }
 
-/** Active members with general points outstanding: those left for too long first, then the most points. */
-export async function membersOwing(db: Db, now: Date): Promise<{ memberId: string; name: string; points: number; longUncleared: boolean }[]> {
+/**
+ * Members an officer can assign directly: active, with general points outstanding and no task on hand. Those with
+ * points left for too long come first, then the most points.
+ */
+export async function assignableMembers(db: Db, now: Date): Promise<{ memberId: string; name: string; points: number; longUncleared: boolean }[]> {
   const members = await db.member.findMany({ where: { active: true }, select: { id: true, name: true } });
+  const holding = new Set((await db.taskHold.findMany({ select: { id: true } })).map((h) => h.id));
   const [points, rules] = [await outstandingPoints(db, now), await getSettings()];
   return members
     .map((m) => ({ memberId: m.id, name: m.name, points: points(m.id).general, longUncleared: isLongUncleared(points(m.id).oldest, now, getTimeZone(), rules) }))
-    .filter((m) => m.points > 0)
+    .filter((m) => m.points > 0 && !holding.has(m.memberId))
     .sort((a, b) => Number(b.longUncleared) - Number(a.longUncleared) || b.points - a.points || a.name.localeCompare(b.name));
-}
-
-/** The members of membersOwing an officer can assign directly: those with no task on hand. */
-export async function assignableMembers(db: Db, now: Date) {
-  const holding = new Set((await db.taskHold.findMany({ select: { id: true } })).map((h) => h.id));
-  return (await membersOwing(db, now)).filter((m) => !holding.has(m.memberId));
 }
 
 /**

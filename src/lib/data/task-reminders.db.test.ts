@@ -49,6 +49,10 @@ describe.skipIf(!hasTestDatabase)("task reminders", () => {
     expect(order.slice(2).map((m) => m.memberId).sort()).toEqual([covered.memberId, lastSeason.memberId].sort());
     const { longUncleared } = await reminders.loadOfficerTaskReminders(null);
     expect(longUncleared).toEqual({ days: 28, members: [{ id: old.memberId, name: "old" }] });
+
+    // Someone with a task on hand cannot be assigned another one, so officers are not asked to.
+    await tasks.claimTask(await publish(), old);
+    expect((await reminders.loadOfficerTaskReminders(null)).longUncleared.members).toEqual([]);
   });
 
   it("follows a member's task from claiming to handing in", async () => {
