@@ -85,7 +85,9 @@
       "task_overdue": "這項任務已經過了完成期限，不能再指派。請取消後重新公告。",
       "managed_by_task": "這筆紀錄是任務產生的，請到任務頁操作。",
       "own_task": "你不能處理自己的任務，請另一位幹部來做。",
-      "slack_failed": "還是發不到 Slack，請稍後再試，或自己到 Slack 貼。"
+      "slack_failed": "還是發不到 Slack，請稍後再試，或自己到 Slack 貼。",
+      "task_outside_season": "這項任務的完成期限落在下一個賽季，不能指派。請取消後重新公告。",
+      "member_busy": "這位隊員手上已經有另一項任務，要等那項有結果或撤回認領後才能復原。"
     },
     "blocked_by_dependency": "還有{list}記著這位隊員，所以不能刪除，請改成「已離隊」。",
     "blockers": {
@@ -113,7 +115,8 @@
       "outside_season": "必須在目前的賽季內",
       "too_many_people": "超過名額了",
       "slots_left": "名額還沒滿，請再指派人，或勾選減少名額",
-      "not_in_future": "必須晚於現在"
+      "not_in_future": "必須晚於現在",
+      "splits_task": "有進行中的任務會因此落到別的賽季，請先完成或取消那些任務"
     },
     "claim": {
       "not_linked": "你的帳號還沒連結到隊員，請幹部在隊員資料填上你的 email。",
@@ -721,7 +724,12 @@
       "cancel": "取消這個人",
       "cancelTitle": "取消{name}的部分",
       "cancelHelp": "用在有正當理由時。點數回到未安排，不算沒做完。只有本人和幹部看得到原因。",
-      "cancelled": "已取消"
+      "cancelled": "已取消",
+      "undo": "復原「沒做完」",
+      "undoTitle": "復原{name}的「沒做完」嗎？",
+      "undoMessage": "會刪掉因此加上的違規，並重新安排這項任務的點數，回到還沒判定的狀態。如果之後還有別的任務沒做完，那些已經加的點不會重算。",
+      "undoRepublished": "這項任務已經重新公告成第 {numbers} 號，不需要的話請另外取消。",
+      "undone": "已復原"
     }
   },
   "Slack": {

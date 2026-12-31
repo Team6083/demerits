@@ -144,7 +144,7 @@ export default function TaskView(props: {
       )}
       {open === "copy" && <PublishDialog onClose={close} rules={rules} timeZone={timeZone} draft={draft} />}
       {deciding && (
-        <ResultDialog {...deciding} now={now} onClose={() => setDeciding(null)} onMissed={() => setRepublishing(true)} />
+        <ResultDialog {...deciding} republishedAs={people.republishedAs.map((r) => r.number)} now={now} onClose={() => setDeciding(null)} onMissed={() => setRepublishing(true)} />
       )}
       {republishing && (
         <PublishDialog onClose={() => setRepublishing(false)} rules={rules} timeZone={timeZone} source={{ republishedFrom: task.id }} draft={{ ...draft, slots: missed }} />

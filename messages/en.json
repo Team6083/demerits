@@ -85,7 +85,9 @@
       "task_overdue": "This task is past its due time, so nobody can be assigned any more. Cancel it and publish it again.",
       "managed_by_task": "This record comes from a task. Change it on the task's page.",
       "own_task": "You cannot decide about your own task. Ask another officer.",
-      "slack_failed": "Slack still did not take the message. Try again later, or post it on Slack yourself."
+      "slack_failed": "Slack still did not take the message. Try again later, or post it on Slack yourself.",
+      "task_outside_season": "This task is due in the next season, so nobody can be assigned to it. Cancel it and publish it again.",
+      "member_busy": "This member has another task on hand by now. Undo this once that one has a result or they withdraw the claim."
     },
     "blocked_by_dependency": "This member cannot be deleted while {list} still name them. Mark them inactive instead.",
     "blockers": {
@@ -113,7 +115,8 @@
       "outside_season": "Must be within the current season",
       "too_many_people": "More people than the task takes",
       "slots_left": "There are places left: assign more people, or tick the box to take fewer",
-      "not_in_future": "Must be later than now"
+      "not_in_future": "Must be later than now",
+      "splits_task": "A task still going on would end up in another season; finish or cancel it first"
     },
     "claim": {
       "not_linked": "Your account is not linked to a member yet. Ask an officer to put your email on your record.",
@@ -721,7 +724,12 @@
       "cancel": "Cancel this person",
       "cancelTitle": "Cancel {name}''s part",
       "cancelHelp": "For a good reason. Their points are outstanding again, and it does not count as missed. Only they and officers see the reason.",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "undo": "Undo not done",
+      "undoTitle": "Undo that {name} did not finish?",
+      "undoMessage": "The violation it added is deleted, the points are set aside again, and you can decide once more. Points added for tasks missed later are not worked out again.",
+      "undoRepublished": " This task was published again as No. {numbers}; cancel that one if it is not needed.",
+      "undone": "Undone"
     }
   },
   "Slack": {

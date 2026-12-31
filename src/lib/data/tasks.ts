@@ -11,7 +11,7 @@ import { pointsOf } from "../summary";
 import { type ClaimBlock, claimBlock, claimsCloseAt, pointsForMissing, pointsToClear, rankClaims, type RankedClaim, reviewBy, taskPhase, type TaskStatus } from "../tasks";
 import type { AssignInput, ReportInput, ReturnInput, TaskInput, TaskTextInput } from "../validation";
 import { toLocalDate } from "../zoned-time";
-import { audit, getSettings, listSeasons, nextNumbers, NUMBERED, PENALTY_FIELDS, updateVersioned, VIOLATION_FIELDS } from "./records";
+import { audit, getSettings, listSeasons, nextNumbers, NUMBERED, PENALTY_FIELDS, pointsInSeason, updateVersioned, VIOLATION_FIELDS } from "./records";
 import { queueSlack } from "./slack-messages";
 import { transact } from "./transaction";
 
@@ -202,6 +202,15 @@ async function changeAssignment(tx: Db, before: TaskAssignment, data: Partial<Ta
   await audit(tx, { actor, action: "update", objectType: "assignment", objectId: before.id, changes: diffChanges(before, { ...before, ...data }, ASSIGNMENT_FIELDS) });
 }
 
+/** Adds the penalty, not done yet, that keeps the points of someone's part from being cleared twice. Returns its id. */
+async function setPointsAside(tx: Db, part: { number: number; task: Task; memberId: string; points: number; dueAt: Date }, actor: string): Promise<string> {
+  const { number, task, memberId, points, dueAt } = part;
+  const data = { number, scheduledOn: dueAt, memberId, supervisorId: null, task: task.title, points, category: "general", completed: false, note: null, taskId: task.id };
+  const penalty = await tx.penalty.create({ data });
+  await audit(tx, { actor, action: "create", objectType: "penalty", objectId: penalty.id, changes: diffChanges(null, { ...data, taskNumber: task.number }, [...NUMBERED, ...PENALTY_FIELDS, "taskNumber"]) });
+  return penalty.id;
+}
+
 /**
  * Gives someone's part of a task its result and frees them for another task. The points set aside are cleared when it
  * is done; otherwise the penalty goes, and the points are outstanding again.
@@ -290,7 +299,7 @@ export async function returnWork(id: string, version: number, input: ReturnInput
         changes: diffChanges(penalty, { ...penalty, scheduledOn: dueAt }, ["scheduledOn"]),
       });
     }
-    await changeAssignment(tx, assignment, { status: "active", returnNote: input.reason, dueAt }, officer.actor);
+    await changeAssignment(tx, assignment, { status: "active", returnNote: input.reason, dueAt, submittedAt: null }, officer.actor);
     await queueSlack(tx, "work_returned", { taskId: assignment.taskId, assignmentId: assignment.id });
     return ok();
   });
@@ -302,6 +311,9 @@ export async function missedInSeason(db: Db, memberId: string, date: Date): Prom
   return db.taskAssignment.count({ where: { memberId, status: "missed", dueAt: range } });
 }
 
+/** Work that was handed in on time is not missed, however late an officer looks at it. */
+const handedInOnTime = (a: TaskAssignment) => a.status === "submitted" && a.submittedAt !== null && a.submittedAt <= a.dueAt;
+
 /**
  * Records that someone did not do their part in time. Their points are outstanding again; from the second time in a
  * season on (a setting), a violation adds points, dated when the work was due.
@@ -310,7 +322,7 @@ export async function markMissed(id: string, version: number, officer: Person): 
   const { actor } = officer;
   const settings = await getSettings();
   return decide(id, version, GOING, officer, async (tx, assignment, task) => {
-    if (new Date() <= assignment.dueAt) return fail("version_conflict");
+    if (new Date() <= assignment.dueAt || handedInOnTime(assignment)) return fail("version_conflict");
     const { memberId, dueAt } = assignment;
     const points = pointsForMissing(await missedInSeason(tx, memberId, dueAt) + 1, settings);
     let violationId: string | null = null;
@@ -327,6 +339,50 @@ export async function markMissed(id: string, version: number, officer: Person): 
     await closeIfSettled(tx, task, actor);
     return ok();
   });
+}
+
+/**
+ * Takes back that someone missed their part: the violation it added goes, their points are set aside again, and the
+ * part is as it was before. They must have no other task on hand by now. In a task cancelled since, the part becomes
+ * cancelled too, as it would have been. Later missed parts keep the points they added.
+ */
+export async function undoMissed(id: string, version: number, officer: Person): Promise<ActionResult> {
+  const { actor } = officer;
+  try {
+    return await decide(id, version, ["missed"], officer, async (tx, assignment, task) => {
+      const { memberId, dueAt } = assignment;
+      const cancelled = task.status === "cancelled";
+      if (!cancelled && await tx.taskHold.findUnique({ where: { id: memberId } })) return fail("member_busy");
+
+      const violation = assignment.violationId ? await tx.violation.findUnique({ where: { id: assignment.violationId } }) : null;
+      if (violation) {
+        await tx.violation.delete({ where: { id: violation.id } });
+        await audit(tx, { actor, action: "delete", objectType: "violation", objectId: violation.id, changes: diffChanges(violation, null, [...NUMBERED, ...VIOLATION_FIELDS]) });
+      }
+      if (cancelled) {
+        await changeAssignment(tx, assignment, { status: "cancelled", resolveNote: task.cancelReason, violationId: null, resolvedBy: actor, resolvedAt: new Date() }, actor);
+        return ok();
+      }
+      await tx.taskHold.create({ data: { id: memberId, taskId: task.id } });
+      // Penalties added since may have covered some of the points already.
+      const [number] = await nextNumbers(tx, "penalty", 1);
+      const { general } = await pointsInSeason(tx, memberId, dueAt);
+      const points = pointsToClear(assignment.points, Math.max(general.outstandingPoints, 0));
+      const penaltyId = await setPointsAside(tx, { number, task, memberId, points, dueAt }, actor);
+      await changeAssignment(tx, assignment, {
+        status: assignment.submittedAt ? "submitted" : "active", points, penaltyId, violationId: null, resolvedBy: null, resolvedAt: null,
+      }, actor);
+      await tx.task.update({ where: { id: task.id }, data: { status: "assigned", version: { increment: 1 } } });
+      if (task.status !== "assigned") {
+        await audit(tx, { actor, action: "update", objectType: "task", objectId: task.id, changes: diffChanges(task, { ...task, status: "assigned" }, ["status"]) });
+      }
+      return ok();
+    });
+  } catch (error) {
+    // They claimed another task at the same moment.
+    if ((error as { code?: string }).code === "P2002") return fail("member_busy");
+    throw error;
+  }
 }
 
 /** Takes someone off a task for a good reason: it does not count as missed. */
@@ -455,6 +511,9 @@ export async function assignTask(id: string, version: number, input: AssignInput
       if (!task) return fail("not_found");
       if (task.version !== version || taskPhase({ status: task.status as TaskStatus, claimsCloseAt: task.claimsCloseAt }, now) !== "waiting") return fail("version_conflict");
       if (now >= task.dueAt) return fail("task_overdue");
+      // A season may have been added since it was published: the points would be cleared there, not in this one.
+      const until = currentSeason(seasonRanges(await tx.season.findMany()), now)?.until;
+      if (until && task.dueAt >= until) return fail("task_outside_season");
 
       const ranked = await rankedClaims(tx, task, now);
       const selected = ranked.filter((c) => c.selected);
@@ -476,12 +535,8 @@ export async function assignTask(id: string, version: number, input: AssignInput
       await tx.task.update({ where: { id }, data: { ...after, version: { increment: 1 } } });
       for (const [i, { memberId, points: outstanding, source }] of people.entries()) {
         const points = pointsToClear(task.points, outstanding);
-        const data = {
-          number: numbers[i], scheduledOn: task.dueAt, memberId, supervisorId: null, task: task.title, points, category: "general", completed: false, note: null, taskId: id,
-        };
-        const penalty = await tx.penalty.create({ data });
-        await audit(tx, { actor, action: "create", objectType: "penalty", objectId: penalty.id, changes: diffChanges(null, { ...data, taskNumber: task.number }, [...NUMBERED, ...PENALTY_FIELDS, "taskNumber"]) });
-        await tx.taskAssignment.create({ data: { taskId: id, memberId, source, points, outstandingAtAssign: outstanding, dueAt: task.dueAt, penaltyId: penalty.id } });
+        const penaltyId = await setPointsAside(tx, { number: numbers[i], task, memberId, points, dueAt: task.dueAt }, actor);
+        await tx.taskAssignment.create({ data: { taskId: id, memberId, source, points, outstandingAtAssign: outstanding, dueAt: task.dueAt, penaltyId } });
       }
       const chosen = selected.map((c) => c.memberId);
       await tx.taskClaim.updateMany({ where: { taskId: id, status: "pending", memberId: { in: chosen } }, data: { status: "selected" } });
