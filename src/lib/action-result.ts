@@ -21,6 +21,8 @@ export type ActionErrorCode =
   | "ranking_changed"
   /** The task's due time has passed, so nobody can be assigned to it any more. */
   | "task_overdue"
+  /** A season added since the task was published starts before it is due. */
+  | "task_outside_season"
   /** A penalty made by a task: changed from the task's page only. */
   | "managed_by_task"
   | "internal_error";

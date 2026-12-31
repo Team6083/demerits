@@ -289,6 +289,9 @@ export async function assignTask(id: string, version: number, input: AssignInput
       if (!task) return fail("not_found");
       if (task.version !== version || taskPhase({ status: task.status as TaskStatus, claimsCloseAt: task.claimsCloseAt }, now) !== "waiting") return fail("version_conflict");
       if (now >= task.dueAt) return fail("task_overdue");
+      // A season may have been added since it was published: the points would be cleared there, not in this one.
+      const until = currentSeason(seasonRanges(await tx.season.findMany()), now)?.until;
+      if (until && task.dueAt >= until) return fail("task_outside_season");
 
       const ranked = await rankedClaims(tx, task, now);
       const selected = ranked.filter((c) => c.selected);

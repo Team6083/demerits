@@ -7,7 +7,7 @@ import { diffChanges } from "../audit";
 import type { PointCategory } from "../categories";
 import prisma from "../prisma";
 import { DEFAULT_SETTINGS } from "../reminders";
-import { currentSeason, dateFilter, seasonRanges } from "../seasons";
+import { currentSeason, dateFilter, movesToAnotherSeason, seasonRanges } from "../seasons";
 import { pointsOf } from "../summary";
 import { DEFAULT_TASK_RULES } from "../tasks";
 import { type ChoiceKind, type MemberInput, type NewViolationsInput, type PenaltyInput, type SeasonInput, type SettingsInput, TASK_RULE_RANGES, type ViolationInput } from "../validation";
@@ -432,15 +432,22 @@ export async function deleteChoice(id: string, actor: string): Promise<ActionRes
 
 // ---- Seasons ----
 
-/** Name and start day must each be unique; `except` is the season being edited. */
+/**
+ * Name and start day must each be unique, and no task still going on may end up in another season: its points would
+ * be cleared there, not where they were added. `except` is the season being edited.
+ */
 async function seasonConflicts(input: SeasonInput, except?: string) {
-  const [byName, byStart] = await Promise.all([
+  const [seasons, open, going, byName, byStart] = await Promise.all([
+    listSeasons(),
+    prisma.task.findMany({ where: { status: "open" }, select: { dueAt: true } }),
+    prisma.taskAssignment.findMany({ where: { status: { in: ["active", "submitted"] } }, select: { dueAt: true } }),
     prisma.season.findUnique({ where: { name: input.name } }),
     prisma.season.findUnique({ where: { startsOn: input.startsOn } }),
   ]);
   return [
     ...(byName && byName.id !== except ? [{ field: "name", code: "duplicate" }] : []),
-    ...(byStart && byStart.id !== except ? [{ field: "startsOn", code: "duplicate" }] : []),
+    ...(byStart && byStart.id !== except ? [{ field: "startsOn", code: "duplicate" }]
+      : movesToAnotherSeason(seasons, input.startsOn, except, [...open, ...going].map((t) => t.dueAt)) ? [{ field: "startsOn", code: "splits_task" }] : []),
   ];
 }
 
