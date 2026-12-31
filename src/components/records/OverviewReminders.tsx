@@ -43,13 +43,14 @@ export default async function OverviewReminders(props: {
   }));
   if (officer) {
     const toTasks = (tasks: TaskLink[]) => tasks.map((task) => ({ href: `/tasks/${task.id}`, label: task.title }));
-    const { reports, waiting, submitted, overdue, left, unsent, longUncleared } = officer;
+    const { reports, waiting, expired, submitted, overdue, left, unsent, longUncleared } = officer;
     const rows: (ReminderRow & { count: number })[] = [
       {
         key: "reports", count: reports.count, status: reports.late > 0 ? "error" : "warning", text: t("officer.reports", { count: reports.count, late: reports.late }),
         action: <Button asChild size="xs" variant="outline"><NextLink href="/reports">{t("admin.open")}</NextLink></Button>,
       },
       { key: "waiting", count: waiting.length, status: "warning", text: t("officer.waiting", { count: waiting.length }), links: toTasks(waiting) },
+      { key: "expired", count: expired.length, status: "error", text: t("officer.expired", { count: expired.length }), links: toTasks(expired) },
       { key: "submitted", count: submitted.count, status: "warning", text: t("officer.submitted", { count: submitted.count }), links: toTasks(submitted.tasks) },
       { key: "overdueWork", count: overdue.count, status: "error", text: t("officer.overdue", { count: overdue.count }), links: toTasks(overdue.tasks) },
       { key: "left", count: left.count, status: "warning", text: t("officer.left", { count: left.count }), links: toTasks(left.tasks) },

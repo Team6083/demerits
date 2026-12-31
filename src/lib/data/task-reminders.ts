@@ -55,14 +55,15 @@ export type TaskLink = { id: string; title: string };
 /** What waits for an officer. Leaves out their own work, which another officer has to decide about. */
 export async function loadOfficerTaskReminders(memberId: string | null) {
   const now = new Date();
-  const [reports, waiting, going, unsent, assignable, settings] = await Promise.all([
+  const [reports, unassigned, going, unsent, assignable, settings] = await Promise.all([
     prisma.taskReport.findMany({ where: { status: "pending" }, select: { reviewBy: true } }),
-    prisma.task.findMany({ where: { status: "open", claimsCloseAt: { lte: now } }, orderBy: { dueAt: "asc" }, select: { id: true, title: true } }),
+    prisma.task.findMany({ where: { status: "open", claimsCloseAt: { lte: now } }, orderBy: { dueAt: "asc" }, select: { id: true, title: true, dueAt: true } }),
     prisma.taskAssignment.findMany({ where: { status: { in: ["active", "submitted"] } }, orderBy: { dueAt: "asc" } }),
     listUnsentSlack(),
     assignableMembers(prisma, now),
     getSettings(),
   ]);
+  const links = (expired: boolean): TaskLink[] => unassigned.filter((t) => (t.dueAt <= now) === expired).map(({ id, title }) => ({ id, title }));
   const theirs = going.filter((a) => a.memberId !== memberId);
   const submitted = theirs.filter((a) => a.status === "submitted");
   const overdue = theirs.filter((a) => a.status === "active" && a.dueAt < now);
@@ -75,7 +76,9 @@ export async function loadOfficerTaskReminders(memberId: string | null) {
 
   return {
     reports: { count: reports.length, late: reports.filter((r) => r.reviewBy < now).length },
-    waiting,
+    waiting: links(false),
+    /** Past their due time before anyone was confirmed: nobody can be assigned any more. */
+    expired: links(true),
     submitted: { count: submitted.length, tasks: tasksOf(submitted) },
     overdue: { count: overdue.length, tasks: tasksOf(overdue) },
     /** People marked as inactive with a task in progress, which only an officer can cancel. */

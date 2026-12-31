@@ -66,7 +66,7 @@ describe.skipIf(!hasTestDatabase)("task reminders", () => {
     expect(await state()).toBe("claimed");
     await prisma.task.update({ where: { id }, data: { claimsCloseAt: later(-1) } });
     expect(await state()).toBe("waiting");
-    expect((await reminders.loadOfficerTaskReminders(null)).waiting).toEqual([{ id, title: "Sweep" }]);
+    expect(await reminders.loadOfficerTaskReminders(null)).toMatchObject({ waiting: [{ id, title: "Sweep" }], expired: [] });
 
     await tasks.assignTask(id, 1, { selected: [alex.memberId], direct: [], fewerSlots: false }, "casey");
     expect(await state()).toBe("selected");
@@ -79,6 +79,14 @@ describe.skipIf(!hasTestDatabase)("task reminders", () => {
     expect((await reminders.loadOfficerTaskReminders(null)).submitted.count).toBe(1);
     // Someone's own work waits for another officer, not for them.
     expect((await reminders.loadOfficerTaskReminders(alex.memberId)).submitted.count).toBe(0);
+  });
+
+  it("asks for a task nobody was confirmed for in time to be published again, not assigned", async () => {
+    const [alex, id] = [await member("alex", [5, 2]), await publish()];
+    await tasks.claimTask(id, alex);
+    await prisma.task.update({ where: { id }, data: { claimsCloseAt: later(-2), dueAt: later(-1) } });
+    expect(await tasks.assignTask(id, 1, { selected: [alex.memberId], direct: [], fewerSlots: false }, "casey")).toMatchObject({ code: "task_overdue" });
+    expect(await reminders.loadOfficerTaskReminders(null)).toMatchObject({ waiting: [], expired: [{ id, title: "Sweep" }] });
   });
 
   it("lists a member's tasks of the season", async () => {

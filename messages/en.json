@@ -488,6 +488,7 @@
     "officer": {
       "reports": "{count, plural, one {# task report is} other {# task reports are}} waiting for review{late, plural, =0 {.} other {, # of them past the time to review.}}",
       "waiting": "Claims have closed on {count, plural, one {# task} other {# tasks}}: confirm who does it.",
+      "expired": "{count, plural, one {# task is} other {# tasks are}} past due with nobody confirmed: cancel and publish again.",
       "submitted": "{count, plural, one {# person has} other {# people have}} handed in work to check.",
       "overdue": "{count, plural, one {# person has} other {# people have}} not handed in work that is past due.",
       "left": "{count, plural, one {# inactive member still has a task} other {# inactive members still have a task}}: cancel their part.",

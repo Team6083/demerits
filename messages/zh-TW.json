@@ -488,6 +488,7 @@
     "officer": {
       "reports": "{count} 筆任務回報等待審查{late, plural, =0 {。} other {，其中 # 筆已經超過審查期限。}}",
       "waiting": "{count} 項任務認領已截止，等待確認人選。",
+      "expired": "{count} 項任務過了完成期限還沒確認人選，請取消後重新公告。",
       "submitted": "{count} 份交件等待確認。",
       "overdue": "{count} 個人過了期限還沒交件。",
       "left": "{count} 位已離隊的隊員手上還有任務，請取消他們的部分。",
