@@ -115,7 +115,7 @@
       "too_many_people": "More people than the task takes",
       "slots_left": "There are places left: assign more people, or tick the box to take fewer",
       "not_in_future": "Must be later than now",
-      "splits_task": "A task still going on would end up in another season; finish or cancel it first"
+      "splits_task": "A task still going on would end up in another season than the violations it clears; finish or cancel it first"
     },
     "claim": {
       "not_linked": "Your account is not linked to a member yet. Ask an officer to put your email on your record.",

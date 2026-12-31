@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { currentSeason, dateFilter, movesToAnotherSeason, pickSeason, seasonRanges } from "./seasons";
+import { currentSeason, dateFilter, pickSeason, seasonRanges, splitsSeason } from "./seasons";
 
 const s2027 = { id: "a", name: "2027", startsOn: new Date("2026-08-01T00:00:00Z") };
 const s2028 = { id: "b", name: "2028", startsOn: new Date("2027-08-01T00:00:00Z") };
@@ -51,9 +51,9 @@ describe("dateFilter", () => {
   });
 });
 
-describe("movesToAnotherSeason", () => {
+describe("splitsSeason", () => {
   const due = [new Date("2027-01-10T00:00:00Z")];
-  const moves = (startsOn: string, except?: string) => movesToAnotherSeason([s2027, s2028], new Date(startsOn), except, due);
+  const moves = (startsOn: string, except?: string) => splitsSeason([s2027, s2028], new Date(startsOn), except, due);
 
   it("tells when a date falls into a season that is added or moved", () => {
     expect(moves("2027-01-01T00:00:00Z")).toBe(true);
@@ -62,9 +62,18 @@ describe("movesToAnotherSeason", () => {
     expect(moves("2027-02-01T00:00:00Z", s2028.id)).toBe(false);
   });
 
+  it("tells when the date's own season starts later, leaving earlier records behind", () => {
+    const later = [new Date("2028-01-10T00:00:00Z")];
+    const start = (startsOn: string, except?: string) => splitsSeason([s2027, s2028], new Date(startsOn), except, later);
+    expect(start("2028-01-05T00:00:00Z", s2028.id)).toBe(true);
+    expect(start("2027-09-01T00:00:00Z", s2028.id)).toBe(true);
+    expect(start("2027-07-01T00:00:00Z", s2028.id)).toBe(false);
+    expect(start("2028-02-01T00:00:00Z")).toBe(false);
+  });
+
   it("allows the first season, which takes everything, and changes elsewhere", () => {
-    expect(movesToAnotherSeason([], new Date("2027-01-01T00:00:00Z"), undefined, due)).toBe(false);
+    expect(splitsSeason([], new Date("2027-01-01T00:00:00Z"), undefined, due)).toBe(false);
     expect(moves("2026-09-01T00:00:00Z", s2027.id)).toBe(false);
-    expect(movesToAnotherSeason([s2027], new Date("2027-01-01T00:00:00Z"), undefined, [])).toBe(false);
+    expect(splitsSeason([s2027], new Date("2027-01-01T00:00:00Z"), undefined, [])).toBe(false);
   });
 });
