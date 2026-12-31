@@ -9,7 +9,7 @@ import { useAppOutdated } from "@team6083/ui";
 import type { ActionResult } from "@/lib/action-result";
 import { useActionMessages } from "./feedback";
 
-/** Asks before something that cannot be undone, e.g. deleting a record. */
+/** Asks before something that cannot be undone, e.g. deleting a record or confirming someone's work. */
 export default function ConfirmDialog(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -17,8 +17,11 @@ export default function ConfirmDialog(props: {
   message: ReactNode;
   confirmLabel: ReactNode;
   onConfirm: () => Promise<ActionResult<unknown>>;
+  onDone?: () => void;
+  /** False for a confirmation that takes nothing away. */
+  danger?: boolean;
 }) {
-  const { open, onOpenChange, title, message: body, confirmLabel, onConfirm } = props;
+  const { open, onOpenChange, title, message: body, confirmLabel, onConfirm, onDone, danger = true } = props;
   const t = useTranslations("Common");
   const { message } = useActionMessages();
   const outdated = useAppOutdated();
@@ -39,6 +42,7 @@ export default function ConfirmDialog(props: {
       return;
     }
     onOpenChange(false);
+    onDone?.();
   });
 
   return (
@@ -62,7 +66,7 @@ export default function ConfirmDialog(props: {
             <Dialog.Footer>
               <ButtonGroup size="sm">
                 <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>{t("cancel")}</Button>
-                <Button colorPalette="red" loading={pending} disabled={outdated} onClick={confirm}>{confirmLabel}</Button>
+                <Button colorPalette={danger ? "red" : undefined} loading={pending} disabled={outdated} onClick={confirm}>{confirmLabel}</Button>
               </ButtonGroup>
             </Dialog.Footer>
             <Dialog.CloseTrigger asChild><CloseButton size="sm" disabled={pending} /></Dialog.CloseTrigger>

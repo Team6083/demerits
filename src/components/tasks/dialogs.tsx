@@ -13,6 +13,7 @@ import { useDates } from "@/components/common/format";
 import FormDialog from "@/components/common/FormDialog";
 import type { ActionResult } from "@/lib/action-result";
 import type { TaskDTO } from "@/lib/data/dto";
+import type { TaskSource } from "@/lib/data/tasks";
 import { claimsCloseAt, type TaskRules } from "@/lib/tasks";
 import { parseLocalDateTime } from "@/lib/zoned-time";
 
@@ -29,10 +30,10 @@ export function PublishDialog(props: {
   rules: TaskRules;
   timeZone: string;
   draft?: TaskDraft;
-  /** The report the task comes from. */
-  report?: { id: string; version: number };
+  /** The report it comes from, or the task it repeats. */
+  source?: TaskSource;
 }) {
-  const { onClose, rules, timeZone, draft = {}, report } = props;
+  const { onClose, rules, timeZone, draft = {}, source } = props;
   const t = useTranslations("Tasks");
   const dates = useDates();
   const router = useRouter();
@@ -51,11 +52,11 @@ export function PublishDialog(props: {
       points: formText(form, "points"),
       slots: formText(form, "slots"),
       dueAt: formText(form, "dueAt"),
-    }, report);
+    }, source);
     if (result.ok) {
       succeeded(t("published"));
       // From a report, stay: it may be split into more tasks.
-      if (!report) router.push(`/tasks/${result.data.id}`);
+      if (!source?.report) router.push(`/tasks/${result.data.id}`);
     }
     return result;
   };

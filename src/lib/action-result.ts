@@ -21,9 +21,13 @@ export type ActionErrorCode =
   | "ranking_changed"
   /** The task's due time has passed, so nobody can be assigned to it any more. */
   | "task_overdue"
+  /** Officers cannot decide about their own part of a task. */
+  | "own_task"
+  /** A missed part cannot be reopened while its member has another task on hand. */
+  | "member_busy"
   /** A season added since the task was published starts before it is due. */
   | "task_outside_season"
-  /** A penalty made by a task: changed from the task's page only. */
+  /** A penalty or violation made by a task: changed from the task's page only. */
   | "managed_by_task"
   | "internal_error";
 

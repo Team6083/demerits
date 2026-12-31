@@ -85,8 +85,10 @@ class Checker {
   }
 
   /** A link the app only shows, never fetches. https only, and no user name or password in it. */
-  link(field: string): string | null {
-    const value = this.text(field, { max: URL_MAX });
+  link(field: string, opts: { required: true }): string;
+  link(field: string): string | null;
+  link(field: string, opts: { required?: boolean } = {}): string | null {
+    const value = opts.required ? this.text(field, { required: true, max: URL_MAX }) : this.text(field, { max: URL_MAX });
     if (value === null || value.trim() !== value || value.length > URL_MAX) return value;
     const url = URL.parse(value);
     if (url?.protocol !== "https:" || url.username || url.password) this.error(field, "invalid_link");
@@ -304,6 +306,8 @@ export const TASK_RULE_RANGES: Record<keyof TaskRules, [min: number, max: number
   claimHours: [1, 168],
   reviewHours: [1, 168],
   sameDayReviewDays: [0, 30],
+  missedFrom: [1, 20],
+  missedPoints: [1, 20],
 };
 const TASK_RULE_FIELDS = Object.keys(TASK_RULE_RANGES) as (keyof TaskRules)[];
 
@@ -378,4 +382,20 @@ export function parseAssignInput(input: Input): Result<AssignInput> {
   const c = new Checker(input, ["selected", "direct", "fewerSlots"]);
   const list = (field: string) => (Array.isArray(input[field]) && input[field].length === 0 ? [] : c.idList(field, SLOTS_MAX));
   return c.result({ selected: list("selected"), direct: list("direct"), fewerSlots: c.bool("fewerSlots") });
+}
+
+export function parseEvidenceInput(input: Input): Result<{ evidenceUrl: string }> {
+  const c = new Checker(input, ["evidenceUrl"]);
+  return c.result({ evidenceUrl: c.link("evidenceUrl", { required: true }) });
+}
+
+/** Sending work back: why, and a new time to finish it, which is needed once the old one has passed. */
+export type ReturnInput = { reason: string; dueAt: Date | null };
+
+export function parseReturnInput(input: Input, timeZone: string): Result<ReturnInput> {
+  const c = new Checker(input, ["reason", "dueAt"]);
+  return c.result({
+    reason: c.text("reason", { required: true, max: NOTE_MAX }),
+    dueAt: input.dueAt === undefined || input.dueAt === null || input.dueAt === "" ? null : c.instant("dueAt", timeZone),
+  });
 }

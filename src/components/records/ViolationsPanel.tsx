@@ -79,7 +79,7 @@ export default function ViolationsPanel(props: {
       cell: (r: ViolationDTO) => <Link asChild><NextLink href={`/members/${r.memberId}`}>{nameOf(r.memberId)}</NextLink></Link>,
       sortValue: (r: ViolationDTO) => nameOf(r.memberId),
     }]),
-    { key: "reason", header: t("fields.reason"), cell: (r) => <HStack gap={2}>{r.reason}<CategoryBadge category={r.category} /></HStack>, sortValue: (r) => r.reason, priority: fixedMemberId ? "primary" : undefined },
+    { key: "reason", header: t("fields.reason"), cell: (r) => <HStack gap={2}>{r.taskId ? <Link asChild><NextLink href={`/tasks/${r.taskId}`}>{t("missedTask", { title: r.reason })}</NextLink></Link> : r.reason}<CategoryBadge category={r.category} /></HStack>, sortValue: (r) => r.reason, priority: fixedMemberId ? "primary" : undefined },
     { key: "points", header: t("fields.points"), cell: (r) => r.points, sortValue: (r) => r.points, numeric: true },
     { key: "note", header: tc("note"), cell: (r) => r.note, priority: "secondary" },
   ];

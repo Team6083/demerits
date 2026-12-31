@@ -16,7 +16,7 @@ model Member {
   // Bumped on every change; edits must send the version they read (optimistic concurrency).
   version   Int      @default(1)
 
-  name     String  @unique
+  name     String   @unique
   // Free-form position (e.g. captain, lead); empty for regular members.
   position String?
   group    String?
@@ -25,9 +25,9 @@ model Member {
   // everyone. Filled from Keycloak groups when TEAM_SYNC_RULES is set.
   teams    String[] @default([])
   // Inactive members stay in history but are hidden from pickers.
-  active   Boolean @default(true)
+  active   Boolean  @default(true)
   // In a team through their Keycloak groups (TEAM_SYNC_RULES): leaving every such group makes them inactive.
-  synced   Boolean @default(false)
+  synced   Boolean  @default(false)
   // Their email in the team's sign-in system, lower case. The first sign-in with this verified email links the
   // account to the member. Only admins see it. Unique, checked by the app (a unique index would count every
   // member without one as a duplicate).
@@ -58,6 +58,9 @@ model Violation {
   // cleared by retaking the safety course, never by a task.
   category   String   @default("general")
   note       String?
+  // The task that was not done in time, for the points that adds; the reason is then the task's title. Changed from
+  // the task only.
+  taskId     String?  @db.ObjectId
 
   @@index([memberId])
   @@index([occurredAt])
@@ -111,11 +114,11 @@ model AccountLink {
   version   Int      @default(1)
 
   // The account's subject (its stable id) at the identity provider.
-  accountId   String  @unique
+  accountId   String @unique
   // The account's display name and email when it was linked, so admins can tell who it is.
   accountName String
   email       String
-  memberId    String  @db.ObjectId
+  memberId    String @db.ObjectId
 
   @@index([memberId])
 }
@@ -140,6 +143,8 @@ model Settings {
   claimHours        Int @default(24)
   reviewHours       Int @default(24)
   sameDayReviewDays Int @default(2)
+  missedFrom        Int @default(2)
+  missedPoints      Int @default(1)
 }
 
 // Work someone noticed and thinks a task should be made of. Anyone who can use the app can report.
@@ -179,31 +184,34 @@ model Task {
   updatedAt DateTime @updatedAt
   version   Int      @default(1)
 
-  number        Int      @unique
+  number            Int       @unique
   // The report it came from, if any.
-  reportId      String?  @db.ObjectId
-  title         String
-  description   String?
+  reportId          String?   @db.ObjectId
+  // The task it repeats because people did not do theirs in time.
+  republishedFromId String?   @db.ObjectId
+  title             String
+  description       String?
   // What it takes to count as done.
-  standard      String
+  standard          String
   // Points each person clears, and how many people it takes.
-  points        Int
-  slots         Int
-  publishedAt   DateTime
-  claimsCloseAt DateTime
-  dueAt         DateTime
+  points            Int
+  slots             Int
+  publishedAt       DateTime
+  claimsCloseAt     DateTime
+  dueAt             DateTime
   // open | assigned | closed | cancelled. An open task takes claims until claimsCloseAt.
-  status        String   @default("open")
+  status            String    @default("open")
   // How many claims it has. Every claim and withdrawal writes it, so one cannot slip past the task being assigned
   // or cancelled at the same moment.
-  claimCount    Int      @default(0)
+  claimCount        Int       @default(0)
   // When the people were confirmed, which is when they may start.
-  assignedAt    DateTime?
-  cancelReason  String?
-  createdBy     String
+  assignedAt        DateTime?
+  cancelReason      String?
+  createdBy         String
 
   @@index([status])
   @@index([reportId])
+  @@index([republishedFromId])
 }
 
 // Values offered in the violation reason and penalty task pickers.
@@ -265,18 +273,31 @@ model TaskAssignment {
   updatedAt DateTime @updatedAt
   version   Int      @default(1)
 
-  taskId              String   @db.ObjectId
-  memberId            String   @db.ObjectId
+  taskId              String    @db.ObjectId
+  memberId            String    @db.ObjectId
   // claim | direct (an officer picked them because nobody claimed the place)
   source              String
   // Points it clears: the task's, but no more than the member had outstanding when assigned.
   points              Int
   outstandingAtAssign Int
+  // The task's, or the new time an officer gave when sending the work back.
   dueAt               DateTime
   // active | submitted | done | missed | cancelled
-  status              String   @default("active")
-  // The penalty that holds the points until it is done.
-  penaltyId           String?  @db.ObjectId
+  status              String    @default("active")
+  // The penalty that holds the points until it is done. Gone when missed or cancelled.
+  penaltyId           String?   @db.ObjectId
+  // The Slack message with the before and after photos.
+  evidenceUrl         String?
+  // When it was handed in; empty again while it has to be done over.
+  submittedAt         DateTime?
+  // Why an officer sent it back last.
+  returnNote          String?
+  resolvedBy          String?
+  resolvedAt          DateTime?
+  // Why it was cancelled.
+  resolveNote         String?
+  // The violation added for missing it, if any.
+  violationId         String?   @db.ObjectId
 
   @@index([taskId])
   @@index([memberId])

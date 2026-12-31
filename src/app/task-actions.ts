@@ -3,8 +3,8 @@
 import { fail } from "@/lib/action-result";
 import { getTimeZone } from "@/lib/config";
 import * as tasks from "@/lib/data/tasks";
-import { adminAction, badVersion, isId, isVersion, personAction } from "@/lib/server-action";
-import { parseAssignInput, parseReasonInput, parseReportInput, parseTaskInput, parseTaskTextInput } from "@/lib/validation";
+import { adminAction, badVersion, isId, isVersion, officerAction, personAction } from "@/lib/server-action";
+import { parseAssignInput, parseEvidenceInput, parseReasonInput, parseReportInput, parseReturnInput, parseTaskInput, parseTaskTextInput } from "@/lib/validation";
 
 type Input = Record<string, unknown>;
 
@@ -34,14 +34,16 @@ export async function declineReportAction(id: string, version: number, input: In
 
 // ---- Tasks ----
 
-/** Publishes a task; `report` is the report it comes from, as the officer saw it. */
-export async function publishTaskAction(input: Input, report?: { id: string; version: number }) {
+/** Publishes a task; `source` says which report it comes from, or which task it repeats. */
+export async function publishTaskAction(input: Input, source: tasks.TaskSource = {}) {
   return adminAction("publishTask", async (actor) => {
+    const { report, republishedFrom } = source;
+    if (republishedFrom !== undefined && !isId(republishedFrom)) return fail("not_found");
     if (report && !isId(report.id)) return fail("not_found");
     if (report && !isVersion(report.version)) return badVersion();
     const parsed = parseTaskInput(input, getTimeZone());
     if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
-    return tasks.publishTask(parsed.value, report ? { report: { id: report.id, version: report.version } } : {}, actor);
+    return tasks.publishTask(parsed.value, { ...(report ? { report: { id: report.id, version: report.version } } : {}), republishedFrom }, actor);
   });
 }
 
@@ -56,12 +58,12 @@ export async function updateTaskTextAction(id: string, version: number, input: I
 }
 
 export async function cancelTaskAction(id: string, version: number, input: Input) {
-  return adminAction("cancelTask", async (actor) => {
+  return officerAction("cancelTask", async (officer) => {
     if (!isId(id)) return fail("not_found");
     if (!isVersion(version)) return badVersion();
     const parsed = parseReasonInput(input);
     if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
-    return tasks.cancelTask(id, version, parsed.value.reason, actor);
+    return tasks.cancelTask(id, version, parsed.value.reason, officer);
   });
 }
 
@@ -84,5 +86,50 @@ export async function assignTaskAction(id: string, version: number, input: Input
     const parsed = parseAssignInput(input);
     if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
     return tasks.assignTask(id, version, parsed.value, actor);
+  });
+}
+
+// ---- Work and results ----
+
+/** Hands in the caller's own work. */
+export async function submitWorkAction(id: string, version: number, input: Input) {
+  return personAction("submitWork", async (person) => {
+    if (!isId(id)) return fail("not_found");
+    if (!isVersion(version)) return badVersion();
+    const parsed = parseEvidenceInput(input);
+    if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
+    return tasks.submitWork(id, version, parsed.value.evidenceUrl, person);
+  });
+}
+
+export async function confirmWorkAction(id: string, version: number) {
+  return officerAction("confirmWork", async (officer) => (!isId(id) ? fail("not_found") : isVersion(version) ? tasks.confirmWork(id, version, officer) : badVersion()));
+}
+
+export async function returnWorkAction(id: string, version: number, input: Input) {
+  return officerAction("returnWork", async (officer) => {
+    if (!isId(id)) return fail("not_found");
+    if (!isVersion(version)) return badVersion();
+    const parsed = parseReturnInput(input, getTimeZone());
+    if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
+    return tasks.returnWork(id, version, parsed.value, officer);
+  });
+}
+
+export async function markMissedAction(id: string, version: number) {
+  return officerAction("markMissed", async (officer) => (!isId(id) ? fail("not_found") : isVersion(version) ? tasks.markMissed(id, version, officer) : badVersion()));
+}
+
+export async function undoMissedAction(id: string, version: number) {
+  return officerAction("undoMissed", async (officer) => (!isId(id) ? fail("not_found") : isVersion(version) ? tasks.undoMissed(id, version, officer) : badVersion()));
+}
+
+export async function cancelAssignmentAction(id: string, version: number, input: Input) {
+  return officerAction("cancelAssignment", async (officer) => {
+    if (!isId(id)) return fail("not_found");
+    if (!isVersion(version)) return badVersion();
+    const parsed = parseReasonInput(input);
+    if (!parsed.ok) return fail("invalid_request", { fields: parsed.fields });
+    return tasks.cancelAssignment(id, version, parsed.value.reason, officer);
   });
 }

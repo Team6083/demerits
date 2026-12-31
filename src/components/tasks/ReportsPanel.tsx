@@ -84,7 +84,7 @@ export default function ReportsPanel({ mine, review, now }: { mine: ReportDTO[];
       )}
       {review && publishing && (
         <PublishDialog onClose={() => setPublishing(null)} rules={review.rules} timeZone={review.timeZone}
-          report={{ id: publishing.id, version: publishing.version }}
+          source={{ report: { id: publishing.id, version: publishing.version } }}
           draft={{
             title: publishing.title,
             description: publishing.description,

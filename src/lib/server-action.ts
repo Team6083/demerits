@@ -41,6 +41,14 @@ export function personAction<T>(name: string, run: (person: Person) => Promise<A
   return runAction(name, requirePerson, run);
 }
 
+/** For officers deciding about someone's work, which they may not do for their own. */
+export function officerAction<T>(name: string, run: (officer: Person) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+  return runAction(name, async () => {
+    const editor = await requireEditor(false);
+    return "ok" in editor ? editor : requirePerson();
+  }, run);
+}
+
 export function isVersion(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) > 0;
 }

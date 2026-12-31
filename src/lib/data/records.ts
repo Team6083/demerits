@@ -14,7 +14,7 @@ import { type ChoiceKind, type MemberInput, type NewViolationsInput, type Penalt
 import { transact } from "./transaction";
 
 const MEMBER_FIELDS = ["name", "position", "group", "teams", "note", "active", "email"] as const;
-const VIOLATION_FIELDS = ["occurredAt", "memberId", "reason", "points", "category", "note"] as const;
+export const VIOLATION_FIELDS = ["occurredAt", "memberId", "reason", "points", "category", "note"] as const;
 export const PENALTY_FIELDS = ["scheduledOn", "memberId", "supervisorId", "task", "points", "category", "completed", "note"] as const;
 const SEASON_FIELDS = ["name", "startsOn"] as const;
 export const LINK_FIELDS = ["memberId", "accountName", "email"] as const;
@@ -24,7 +24,7 @@ const SETTINGS_ID = "app";
 // Created and deleted records also note their number in the audit log, so the entry still says which one it was.
 export const NUMBERED = ["number"] as const;
 
-export const OBJECT_TYPES = ["violation", "penalty", "member", "choice", "season", "link", "settings", "report", "task"] as const;
+export const OBJECT_TYPES = ["violation", "penalty", "member", "choice", "season", "link", "settings", "report", "task", "assignment"] as const;
 export type ObjectType = (typeof OBJECT_TYPES)[number];
 
 export async function audit(
@@ -269,6 +269,7 @@ export async function createViolations(input: NewViolationsInput, actor: string)
 
 export async function updateViolation(id: string, version: number, input: ViolationInput, actor: string): Promise<ActionResult> {
   const before = await prisma.violation.findUnique({ where: { id } });
+  if (before?.taskId) return fail("managed_by_task");
   const fields = [
     ...await checkMembers([input.memberId], ["memberId"], [before?.memberId ?? null]),
     ...await checkChoice("violation_reason", input.reason, "reason", before?.reason),
@@ -281,6 +282,7 @@ export async function updateViolation(id: string, version: number, input: Violat
 export async function deleteViolation(id: string, version: number, actor: string): Promise<ActionResult> {
   const before = await prisma.violation.findUnique({ where: { id } });
   if (!before) return fail("not_found");
+  if (before.taskId) return fail("managed_by_task");
   if (before.version !== version) return fail("version_conflict");
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.violation.deleteMany({ where: { id, version } });

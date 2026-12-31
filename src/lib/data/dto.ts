@@ -5,7 +5,7 @@ import { type PointCategory, toPointCategory } from "../categories";
 import type { ReportStatus, TaskStatus } from "../tasks";
 
 export type MemberDTO = Pick<Member, "id" | "version" | "name" | "position" | "group" | "teams" | "note" | "active" | "synced">;
-export type ViolationDTO = Pick<Violation, "id" | "version" | "number" | "memberId" | "reason" | "points" | "note"> & {
+export type ViolationDTO = Pick<Violation, "id" | "version" | "number" | "memberId" | "reason" | "points" | "note" | "taskId"> & {
   category: PointCategory;
   occurredAt: string;
 };
@@ -18,8 +18,8 @@ export type ChoiceDTO = Pick<Choice, "id" | "label"> & { category: PointCategory
 export const toMemberDTO = ({ id, version, name, position, group, teams, note, active, synced }: Member): MemberDTO =>
   ({ id, version, name, position, group, teams, note, active, synced });
 
-export const toViolationDTO = ({ id, version, number, memberId, reason, points, category, note, occurredAt }: Violation): ViolationDTO =>
-  ({ id, version, number, memberId, reason, points, category: toPointCategory(category), note, occurredAt: occurredAt.toISOString() });
+export const toViolationDTO = ({ id, version, number, memberId, reason, points, category, note, taskId, occurredAt }: Violation): ViolationDTO =>
+  ({ id, version, number, memberId, reason, points, category: toPointCategory(category), note, taskId, occurredAt: occurredAt.toISOString() });
 
 export const toPenaltyDTO = (p: Penalty): PenaltyDTO => ({
   id: p.id,
