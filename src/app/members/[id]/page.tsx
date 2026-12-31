@@ -12,6 +12,7 @@ import SeasonNotice from "@/components/records/SeasonNotice";
 import SeasonPicker from "@/components/records/SeasonPicker";
 import ViolationsPanel from "@/components/records/ViolationsPanel";
 import { loadAccountLink, loadPenaltyReminders, loadRecords } from "@/lib/data/page-data";
+import { owedPoints } from "@/lib/summary";
 
 export default async function MemberPage({ params }: { params: Promise<{ id: string }> }) {
   const gate = await pageViewer();
@@ -47,7 +48,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         />
         <SeasonNotice season={data.season} isCurrent={data.isCurrentSeason} />
         <ReminderList
-          points={data.isCurrentSeason ? summary.outstandingPoints : null}
+          points={data.isCurrentSeason ? owedPoints(summary) : null}
           safetyPoints={data.isCurrentSeason ? summary.safety.outstandingPoints : 0}
           settings={data.settings}
           penalties={reminders}
@@ -55,7 +56,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           newPenalties={own.filter(isNew).length}
         />
         <PointStats
-          palette={outstandingPalette(summary.outstandingPoints, data.settings)}
+          palette={outstandingPalette(owedPoints(summary), data.settings)}
           first={{
             label: t("outstanding"),
             value: summary.outstandingPoints,
