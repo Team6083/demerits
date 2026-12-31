@@ -69,6 +69,14 @@ export function pointsOf(violations: Omit<SummaryViolation, "memberId">[], penal
   return { general, safety };
 }
 
+/**
+ * Points a member still needs a penalty for. One category having more penalties than points (a violation moved to the
+ * other one afterwards, say) does not make up for what is owed in the other, as it does in the total.
+ */
+export function owedPoints(member: Record<PointCategory, Points>): number {
+  return POINT_CATEGORIES.reduce((sum, c) => sum + Math.max(member[c].outstandingPoints, 0), 0);
+}
+
 export function totalsOf(rows: MemberSummary[]): Totals {
   const sum = (key: keyof Totals) => rows.reduce((total, row) => total + row[key], 0);
   return {
