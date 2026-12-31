@@ -84,7 +84,8 @@
       "ranking_changed": "順位或點數剛剛變了，請看過新的結果再確認一次。",
       "task_overdue": "這項任務已經過了完成期限，不能再指派。請取消後重新公告。",
       "managed_by_task": "這筆紀錄是任務產生的，請到任務頁操作。",
-      "own_task": "你不能處理自己的任務，請另一位幹部來做。"
+      "own_task": "你不能處理自己的任務，請另一位幹部來做。",
+      "task_outside_season": "這項任務的完成期限落在下一個賽季，不能指派。請取消後重新公告。"
     },
     "blocked_by_dependency": "還有{list}記著這位隊員，所以不能刪除，請改成「已離隊」。",
     "blockers": {
@@ -112,7 +113,8 @@
       "outside_season": "必須在目前的賽季內",
       "too_many_people": "超過名額了",
       "slots_left": "名額還沒滿，請再指派人，或勾選減少名額",
-      "not_in_future": "必須晚於現在"
+      "not_in_future": "必須晚於現在",
+      "splits_task": "有進行中的任務會因此落到別的賽季，請先完成或取消那些任務"
     },
     "claim": {
       "not_linked": "你的帳號還沒連結到隊員，請幹部在隊員資料填上你的 email。",

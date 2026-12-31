@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pointsOf, summarize, totalsOf } from "./summary";
+import { owedPoints, pointsOf, summarize, totalsOf } from "./summary";
 
 const members = [
   { id: "a", name: "Alex", position: "Captain", group: "Programming", teams: ["FRC"], active: true },
@@ -44,6 +44,12 @@ describe("summarize", () => {
   it("goes negative when more penalties were set than points were owed", () => {
     const [row] = summarize([members[0]], [], [{ memberId: "a", points: 2, category: "general", completed: true }]);
     expect(row.outstandingPoints).toBe(-2);
+  });
+
+  it("does not let one category's extra penalties hide what is owed in the other", () => {
+    const [row] = summarize([members[0]], [{ memberId: members[0].id, points: 3, category: "safety" }], [{ memberId: members[0].id, points: 3, category: "general", completed: false }]);
+    expect(row.outstandingPoints).toBe(0);
+    expect(owedPoints(row)).toBe(3);
   });
 
   it("ignores records of members it was not given", () => {
