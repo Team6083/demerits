@@ -73,7 +73,7 @@ export default function AssignDialog({ task, people, onClose }: { task: TaskDTO;
                       onCheckedChange={(e) => setDirect(e.checked ? [...direct, m.memberId] : direct.filter((id) => id !== m.memberId))}>
                       <Checkbox.HiddenInput />
                       <Checkbox.Control />
-                      <Checkbox.Label flex="1">{m.name}</Checkbox.Label>
+                      <Checkbox.Label flex="1">{m.name}{m.longUncleared && <Badge ms={2} size="xs" colorPalette="red">{t("longUncleared")}</Badge>}</Checkbox.Label>
                       <Text textStyle="sm" color="fg.muted">{clears(m.points)}</Text>
                     </Checkbox.Root>
                   );

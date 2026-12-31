@@ -7,6 +7,7 @@ import { Card, Text } from "@chakra-ui/react";
 
 import { useDates } from "@/components/common/format";
 import type { PenaltyReminder } from "@/lib/data/page-data";
+import type { MemberTaskReminders } from "@/lib/data/task-reminders";
 import { nextThreshold, pointLevel, RECENT_DAYS, type ReminderSettings } from "@/lib/reminders";
 import ReminderRows, { type ReminderRow, topStatus } from "./ReminderRows";
 
@@ -26,6 +27,8 @@ export default function ReminderList(props: {
   penalties: PenaltyReminder[];
   newViolations: number;
   newPenalties: number;
+  /** The task on hand and those they can claim; only on their own pages. */
+  tasks?: MemberTaskReminders | null;
   header?: ReactNode;
 }) {
   const { points, safetyPoints, settings, penalties, newViolations, newPenalties } = props;
@@ -49,6 +52,18 @@ export default function ReminderList(props: {
     });
   }
   if (safetyPoints > 0) rows.push({ key: "safety", status: "warning", text: t("safety", { points: safetyPoints }) });
+  const task = props.tasks?.mine;
+  if (task) {
+    const doing = task.state === "selected" || task.state === "returned";
+    rows.push({
+      key: "task",
+      status: doing && task.overdue ? "error" : task.state === "returned" || (doing && task.days <= settings.dueSoonDays) ? "warning" : "info",
+      text: `${t(`task.${task.state}`, { title: task.title })}${doing ? t("task.due", { due: dates.dateTime(task.dueAt), days: task.days, overdue: String(task.overdue) }) : ""}`,
+      links: [{ href: `/tasks/${task.id}`, label: t("task.open") }],
+    });
+  } else if (props.tasks?.claimable) {
+    rows.push({ key: "claimable", status: "info", text: t("task.claimable", { count: props.tasks.claimable }), links: [{ href: "/tasks", label: t("task.openAll") }] });
+  }
   for (const { penalty, due } of penalties) {
     const state = due.state as keyof typeof STATUS;
     if (!(state in STATUS)) continue;

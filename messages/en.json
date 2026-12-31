@@ -473,7 +473,29 @@
       "not_listed": "Your account's email ({email}) is not on the member list. Ask an officer to add it to your member record, then reload this page.",
       "taken": "Your email is on the member list, but that member is linked to another account. Ask an officer to unlink the old one."
     },
-    "safety": "{points, plural, one {# outstanding safety point} other {# outstanding safety points}}: only retaking the safety course clears them. Ask an officer to schedule it."
+    "safety": "{points, plural, one {# outstanding safety point} other {# outstanding safety points}}: only retaking the safety course clears them. Ask an officer to schedule it.",
+    "task": {
+      "claimed": "You claimed \"{title}\". An officer confirms who does it once claims close.",
+      "waiting": "\"{title}\", which you claimed, is waiting for an officer to confirm who does it.",
+      "selected": "You are doing \"{title}\". ",
+      "returned": "\"{title}\" was sent back; there is more to do. ",
+      "submitted": "You handed in \"{title}\"; an officer will check it.",
+      "due": "{overdue, select, true {It was due {due} and is not handed in.} other {It is due {due}{days, plural, =0 {, today.} one {, in # day.} other {, in # days.}}}}",
+      "open": "See the task",
+      "claimable": "{count, plural, one {# task is} other {# tasks are}} open to claim.",
+      "openAll": "See the tasks"
+    },
+    "officer": {
+      "reports": "{count, plural, one {# task report is} other {# task reports are}} waiting for review{late, plural, =0 {.} other {, # of them past the time to review.}}",
+      "waiting": "Claims have closed on {count, plural, one {# task} other {# tasks}}: confirm who does it.",
+      "expired": "{count, plural, one {# task is} other {# tasks are}} past due with nobody confirmed: cancel and publish again.",
+      "submitted": "{count, plural, one {# person has} other {# people have}} handed in work to check.",
+      "overdue": "{count, plural, one {# person has} other {# people have}} not handed in work that is past due.",
+      "left": "{count, plural, one {# inactive member still has a task} other {# inactive members still have a task}}: cancel their part.",
+      "unsent": "{count, plural, one {# message is} other {# messages are}} not on Slack yet.",
+      "reportsPage": "Reports",
+      "longUncleared": "{count, plural, one {# member has} other {# members have}} general points without a penalty for more than {days} days: assign them a task directly."
+    }
   },
   "Settings": {
     "title": "Rules and reminders",
@@ -490,7 +512,8 @@
       "reviewHours": "Review reports within (hours)",
       "sameDayReviewDays": "Review the same day when wanted within (days)",
       "missedFrom": "Add points from which missed task in a season",
-      "missedPoints": "Points added each time"
+      "missedPoints": "Points added each time",
+      "unclearedDays": "General points without a penalty after which an officer assigns a task"
     },
     "pointsValue": "{points} points",
     "daysValue": "{days, plural, =0 {On the day only} one {# day} other {# days}}",
@@ -513,7 +536,8 @@
       "reviewHours": "{value, plural, one {# hour} other {# hours}}",
       "sameDayReviewDays": "{value, plural, one {# day} other {# days}}",
       "missedFrom": "No. {value}",
-      "missedPoints": "{value, plural, one {# point} other {# points}}"
+      "missedPoints": "{value, plural, one {# point} other {# points}}",
+      "unclearedDays": "More than {value, plural, one {# day} other {# days}}"
     }
   },
   "Categories": {
@@ -684,7 +708,7 @@
     "clears": "Clears {points} of {outstanding} outstanding",
     "directTitle": "Assign directly",
     "placesLeft": "{count, plural, one {# place left} other {# places left}}",
-    "directHelp": "Members with outstanding general points and no task on hand.",
+    "directHelp": "Members with outstanding general points and no task on hand. Those with points left for too long come first, then the most points.",
     "directEmpty": "Nobody can be assigned right now. Take fewer people, or cancel the task.",
     "fewerSlots": "Stop looking: take {count, plural, one {# person} other {# people}} instead",
     "assignHelp": "This schedules a penalty for each person. Points are fixed as of now and not worked out again.",
@@ -730,7 +754,8 @@
       "undoMessage": "The violation it added is deleted, the points are set aside again, and you can decide once more. Points added for tasks missed later are not worked out again.",
       "undoRepublished": " This task was published again as No. {numbers}; cancel that one if it is not needed.",
       "undone": "Undone"
-    }
+    },
+    "longUncleared": "Overdue points"
   },
   "Slack": {
     "label": "{label}: ",
@@ -771,6 +796,21 @@
       "work_done": "Work done",
       "work_returned": "Work sent back",
       "task_cancelled": "Task cancelled"
+    }
+  },
+  "MemberTasks": {
+    "title": "Tasks",
+    "missed": "{count, plural, one {# missed} other {# missed}} this season",
+    "line": "No. {number} · {date}",
+    "status": {
+      "active": "In progress",
+      "submitted": "Handed in",
+      "done": "Done",
+      "missed": "Missed",
+      "cancelled": "Cancelled",
+      "pending": "Claimed",
+      "not_selected": "Not chosen",
+      "withdrawn": "Withdrawn"
     }
   }
 }

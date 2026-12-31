@@ -308,6 +308,7 @@ export const TASK_RULE_RANGES: Record<keyof TaskRules, [min: number, max: number
   sameDayReviewDays: [0, 30],
   missedFrom: [1, 20],
   missedPoints: [1, 20],
+  unclearedDays: [1, 365],
 };
 const TASK_RULE_FIELDS = Object.keys(TASK_RULE_RANGES) as (keyof TaskRules)[];
 

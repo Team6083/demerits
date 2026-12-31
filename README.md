@@ -60,6 +60,10 @@ Members clear general points by doing tasks:
    person's part instead, which does not count. Work handed in on time is never missed, also when it is checked later.
    A part marked by mistake can be undone, as long as the member has no other task on hand by then.
 
+General points that have had no penalty for more than four weeks are for an officer to assign a task for directly:
+those members are listed on the overview and come first when picking people. Penalties cover the oldest violations
+first. The overview also shows officers what waits for them, and members their task and the ones they can claim.
+
 With Slack set up, the app posts about new reports, tasks, who does them and how it went; see
 [docs/configuration.md](docs/configuration.md#slack-messages).
 

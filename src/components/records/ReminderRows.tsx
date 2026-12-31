@@ -1,10 +1,11 @@
+import NextLink from "next/link";
 import { Fragment, type ReactNode } from "react";
 
-import { Box, HStack, Icon, Separator, Stack, Text } from "@chakra-ui/react";
+import { Box, HStack, Icon, Link, Separator, Stack, Text } from "@chakra-ui/react";
 import { LuCircleAlert, LuInfo, LuTriangleAlert } from "react-icons/lu";
 
 export type ReminderStatus = "error" | "warning" | "info";
-export type ReminderRow = { key: string; status: ReminderStatus; title?: string; text: string; action?: ReactNode };
+export type ReminderRow = { key: string; status: ReminderStatus; title?: string; text: string; action?: ReactNode; links?: { href: string; label: string }[] };
 
 const ORDER: Record<ReminderStatus, number> = { error: 0, warning: 1, info: 2 };
 const ICON = { error: <LuCircleAlert />, warning: <LuTriangleAlert />, info: <LuInfo /> };
@@ -32,6 +33,11 @@ export default function ReminderRows({ rows }: { rows: ReminderRow[] }) {
             <Box flex="1" minW={0}>
               {row.title && <Text fontWeight="semibold" color={COLOR[row.status]}>{row.title}</Text>}
               <Text textStyle="sm" color={row.title ? "fg.muted" : undefined}>{row.text}</Text>
+              {row.links && row.links.length > 0 && (
+                <HStack wrap="wrap" columnGap={3} rowGap={1} mt={1} textStyle="sm">
+                  {row.links.map((l) => <Link key={l.href} asChild variant="underline"><NextLink href={l.href}>{l.label}</NextLink></Link>)}
+                </HStack>
+              )}
             </Box>
             {row.action && <Box flexShrink={0} alignSelf="center">{row.action}</Box>}
           </HStack>

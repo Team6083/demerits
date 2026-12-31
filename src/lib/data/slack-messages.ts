@@ -46,14 +46,14 @@ function unsent(now = new Date()): Prisma.SlackMessageWhereInput {
 }
 
 /** Messages that did not go out, oldest first. */
-export async function listUnsentSlack(about: { taskId?: string; reports?: boolean } = {}): Promise<{ id: string; kind: SlackKind }[]> {
+export async function listUnsentSlack(about: { taskId?: string; reports?: boolean } = {}): Promise<{ id: string; kind: SlackKind; taskId: string | null }[]> {
   if (!getSlackConfig()) return [];
   const rows = await prisma.slackMessage.findMany({
     where: { ...unsent(), ...(about.taskId ? { taskId: about.taskId } : {}), ...(about.reports ? { kind: "report_added" } : {}) },
     orderBy: { createdAt: "asc" },
-    select: { id: true, kind: true },
+    select: { id: true, kind: true, taskId: true },
   });
-  return rows.map((r) => ({ id: r.id, kind: r.kind as SlackKind }));
+  return rows.map((r) => ({ ...r, kind: r.kind as SlackKind }));
 }
 
 export async function resendSlack(id: string): Promise<ActionResult> {

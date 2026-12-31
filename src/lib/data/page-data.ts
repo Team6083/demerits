@@ -59,6 +59,7 @@ export async function loadRecords(memberId?: string) {
     timeZone: getTimeZone(),
     seasons: season.seasons,
     season: season.selected,
+    seasonRange: season.selectedRange,
     isCurrentSeason: season.isCurrent,
     members: memberDTOs,
     violations: violations.map(toViolationDTO),
@@ -98,13 +99,14 @@ export type PenaltyReminder = { penalty: PenaltyDTO; due: DueInfo };
 export async function loadPenaltyReminders(memberId: string): Promise<PenaltyReminder[]> {
   const [open, settings] = await Promise.all([listOpenPenalties({ memberId }), getSettings()]);
   const due = dueOf(open, settings, new Date());
-  return open.filter((p) => needsReminder(due[p.id].state)).map((p) => ({ penalty: toPenaltyDTO(p), due: due[p.id] }));
+  // A task's penalty is reminded of as the task (task-reminders.ts).
+  return open.filter((p) => !p.taskId && needsReminder(due[p.id].state)).map((p) => ({ penalty: toPenaltyDTO(p), due: due[p.id] }));
 }
 
 /** What needs an admin's attention: members no account can link to yet, and penalties overdue or coming up. */
 export async function loadAdminReminders() {
   const [withoutEmail, open, settings] = await Promise.all([countMembersWithoutEmail(), listOpenPenalties(), getSettings()]);
-  const due = Object.values(dueOf(open, settings, new Date()));
+  const due = Object.values(dueOf(open.filter((p) => !p.taskId), settings, new Date()));
   return {
     withoutEmail,
     overdue: due.filter((d) => d.state === "overdue").length,

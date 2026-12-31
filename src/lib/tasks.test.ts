@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { claimBlock, claimsCloseAt, DEFAULT_TASK_RULES, pointsForMissing, pointsToClear, rankClaims, reviewBy, taskPhase, timeLeft } from "./tasks";
+import { claimBlock, claimsCloseAt, DEFAULT_TASK_RULES, isLongUncleared, oldestUncovered, pointsForMissing, pointsToClear, rankClaims, reviewBy, taskPhase, timeLeft } from "./tasks";
 import { parseLocalDateTime } from "./zoned-time";
 
 const TZ = "Asia/Taipei";
@@ -117,5 +117,27 @@ describe("pointsToClear", () => {
 describe("pointsForMissing", () => {
   it("adds nothing the first time in a season, and a point each time after", () => {
     expect([1, 2, 3].map((nth) => pointsForMissing(nth, DEFAULT_TASK_RULES))).toEqual([0, 1, 1]);
+  });
+});
+
+describe("points left for too long", () => {
+  const now = at("2027-02-10T12:00");
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+  const violations = [{ occurredAt: daysAgo(10), points: 1 }, { occurredAt: daysAgo(40), points: 1 }];
+  const long = (penaltyPoints: number, from = violations) => isLongUncleared(oldestUncovered(from, penaltyPoints), now, "Asia/Taipei", DEFAULT_TASK_RULES);
+
+  it("covers the oldest violation first", () => {
+    expect(long(1)).toBe(false);
+    expect(long(0)).toBe(true);
+    expect(oldestUncovered(violations, 2)).toBeNull();
+  });
+
+  it("does not count a violation as covered until all its points are", () => {
+    expect(long(1, [{ occurredAt: daysAgo(40), points: 2 }])).toBe(true);
+  });
+
+  it("starts after four weeks, not on the day itself", () => {
+    expect(long(0, [{ occurredAt: daysAgo(28), points: 1 }])).toBe(false);
+    expect(long(0, [{ occurredAt: daysAgo(29), points: 1 }])).toBe(true);
   });
 });

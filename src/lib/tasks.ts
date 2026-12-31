@@ -23,6 +23,8 @@ export type TaskRules = {
   missedFrom: number;
   /** Points added for each of those. */
   missedPoints: number;
+  /** After how many days general points not covered by a penalty mean an officer assigns the member a task. */
+  unclearedDays: number;
 };
 
 export const DEFAULT_TASK_RULES: TaskRules = {
@@ -35,6 +37,7 @@ export const DEFAULT_TASK_RULES: TaskRules = {
   sameDayReviewDays: 2,
   missedFrom: 2,
   missedPoints: 1,
+  unclearedDays: 28,
 };
 
 const HOUR = 3_600_000;
@@ -141,4 +144,24 @@ export function pointsToClear(taskPoints: number, outstanding: number): number {
 /** Points added for missing a task, when it is the member's `nth` this season. */
 export function pointsForMissing(nth: number, rules: Pick<TaskRules, "missedFrom" | "missedPoints">): number {
   return nth >= rules.missedFrom ? rules.missedPoints : 0;
+}
+
+// ---- Points left for too long ----
+
+/**
+ * When the oldest violation was that penalties do not cover in full yet, or null when all are covered. Penalties cover
+ * violations from the oldest on, whether or not they are done.
+ */
+export function oldestUncovered(violations: { occurredAt: Date; points: number }[], penaltyPoints: number): Date | null {
+  let covered = penaltyPoints;
+  for (const violation of [...violations].sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())) {
+    covered -= violation.points;
+    if (covered < 0) return violation.occurredAt;
+  }
+  return null;
+}
+
+/** Whether a member has had points for more than `unclearedDays` days without a penalty for them. */
+export function isLongUncleared(oldest: Date | null, now: Date, timeZone: string, { unclearedDays }: Pick<TaskRules, "unclearedDays">): boolean {
+  return oldest !== null && daysBetween(oldest, now, timeZone) > unclearedDays;
 }

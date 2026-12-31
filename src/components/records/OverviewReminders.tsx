@@ -5,6 +5,7 @@ import { Alert, Button, Card, HStack, Stack } from "@chakra-ui/react";
 import { LuArrowRight } from "react-icons/lu";
 
 import type { loadAccountLink, loadAdminReminders, PenaltyReminder } from "@/lib/data/page-data";
+import type { loadOfficerTaskReminders, MemberTaskReminders, TaskLink } from "@/lib/data/task-reminders";
 import type { ReminderSettings } from "@/lib/reminders";
 import ReminderList from "./ReminderList";
 import ReminderRows, { type ReminderRow, topStatus } from "./ReminderRows";
@@ -23,9 +24,11 @@ export default async function OverviewReminders(props: {
   penalties: PenaltyReminder[];
   newViolations: number;
   newPenalties: number;
+  tasks: MemberTaskReminders | null;
   admin: Awaited<ReturnType<typeof loadAdminReminders>> | null;
+  officer: Awaited<ReturnType<typeof loadOfficerTaskReminders>> | null;
 }) {
-  const { link, admin } = props;
+  const { link, admin, officer } = props;
   const t = await getTranslations("Reminders");
 
   const adminRows: ReminderRow[] = (admin ? [
@@ -38,6 +41,30 @@ export default async function OverviewReminders(props: {
     text: item.text,
     action: <Button asChild size="xs" variant="outline"><NextLink href={item.href}>{t("admin.open")}</NextLink></Button>,
   }));
+  if (officer) {
+    const toTasks = (tasks: TaskLink[]) => tasks.map((task) => ({ href: `/tasks/${task.id}`, label: task.title }));
+    const { reports, waiting, expired, submitted, overdue, left, unsent, longUncleared } = officer;
+    const rows: (ReminderRow & { count: number })[] = [
+      {
+        key: "reports", count: reports.count, status: reports.late > 0 ? "error" : "warning", text: t("officer.reports", { count: reports.count, late: reports.late }),
+        action: <Button asChild size="xs" variant="outline"><NextLink href="/reports">{t("admin.open")}</NextLink></Button>,
+      },
+      { key: "waiting", count: waiting.length, status: "warning", text: t("officer.waiting", { count: waiting.length }), links: toTasks(waiting) },
+      { key: "expired", count: expired.length, status: "error", text: t("officer.expired", { count: expired.length }), links: toTasks(expired) },
+      { key: "submitted", count: submitted.count, status: "warning", text: t("officer.submitted", { count: submitted.count }), links: toTasks(submitted.tasks) },
+      { key: "overdueWork", count: overdue.count, status: "error", text: t("officer.overdue", { count: overdue.count }), links: toTasks(overdue.tasks) },
+      { key: "left", count: left.count, status: "warning", text: t("officer.left", { count: left.count }), links: toTasks(left.tasks) },
+      {
+        key: "unsent", count: unsent.count, status: "warning", text: t("officer.unsent", { count: unsent.count }),
+        links: [...toTasks(unsent.tasks), ...(unsent.reports ? [{ href: "/reports", label: t("officer.reportsPage") }] : [])],
+      },
+      {
+        key: "longUncleared", count: longUncleared.members.length, status: "warning", text: t("officer.longUncleared", { count: longUncleared.members.length, days: longUncleared.days }),
+        links: longUncleared.members.map((m) => ({ href: `/members/${m.id}`, label: m.name })),
+      },
+    ];
+    adminRows.unshift(...rows.filter((row) => row.count > 0));
+  }
   const adminStatus = topStatus(adminRows);
 
   return (
@@ -53,7 +80,7 @@ export default async function OverviewReminders(props: {
       )}
       {link.status === "linked" && (
         <ReminderList points={props.points} safetyPoints={props.safetyPoints} settings={props.settings} penalties={props.penalties}
-          newViolations={props.newViolations} newPenalties={props.newPenalties}
+          newViolations={props.newViolations} newPenalties={props.newPenalties} tasks={props.tasks}
           header={(
             <HStack justify="space-between" wrap="wrap" gap={2}>
               <Card.Title>{t("mine", { name: link.memberName })}</Card.Title>
